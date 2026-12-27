@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chemistry Study Hub | منصة شرح ومراجعة الكيمياء</title>
+
+  <!-- Fonts: Cairo for Arabic, Inter for English, JetBrains Mono for Equations -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            ar: ['Cairo', 'sans-serif'],
+            en: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slatebg: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090e1a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html[lang="ar"] body { font-family: 'Cairo', sans-serif; }
+    html[lang="en"] body { font-family: 'Inter', sans-serif; }
+
+    /* Equations & Fractions (always LTR) */
+    .eq {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'JetBrains Mono', monospace;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.2rem;
+      font-size: 0.88em;
+      line-height: 1.15;
+    }
+    .frac > span:first-child {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 0.25rem 0.1rem;
+    }
+    .frac > span:last-child {
+      padding: 0.1rem 0.25rem 0;
+    }
+
+    /* 3D Flashcards */
+    .perspective { perspective: 1200px; }
+    .card-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+    }
+    .card-face { backface-visibility: hidden; }
+    .card-back { transform: rotateY(180deg); }
+    .flipped { transform: rotateY(180deg); }
+
+    /* Smooth Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    .dark ::-webkit-scrollbar-thumb { background: #334155; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slatebg-950 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+
+  <!-- Toast Notification (replaces alert/confirm) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-2xl shadow-xl bg-slate-900 dark:bg-teal-600 text-white text-sm font-bold transition-all"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" onclick="toggleMobileNav(false)" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden"></div>
+
+  <!-- Sidebar Navigation -->
+  <aside id="sidebar" class="fixed top-0 z-50 h-screen w-72 bg-white dark:bg-slatebg-900 border-slate-200 dark:border-slate-800 flex flex-col shadow-xl transition-transform duration-300 right-0 border-l lg:translate-x-0 translate-x-full">
+    <!-- Brand -->
+    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-600 to-indigo-600 text-white flex items-center justify-center text-xl shadow-md">⚗️</div>
+        <div>
+          <h1 class="font-extrabold text-base text-slate-900 dark:text-white leading-tight">Chemistry Study Hub</h1>
+          <p id="brandSub" class="text-xs text-slate-500 dark:text-slate-400">منصة الكيمياء الجامعية</p>
+        </div>
+      </div>
+      <button onclick="toggleMobileNav(false)" class="lg:hidden p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">✕</button>
+    </div>
+
+    <!-- Main 5 Views -->
+    <div class="p-3 space-y-1 border-b border-slate-200 dark:border-slate-800">
+      <div id="navViewsLabel" class="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">الأقسام الرئيسية</div>
+      <div id="mainNavButtons" class="space-y-1"></div>
+    </div>
+
+    <!-- 4 Chapters Quick Selector with Progress -->
+    <div class="p-3 flex-1 overflow-y-auto space-y-2">
+      <div id="navChaptersLabel" class="px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">الفصول الدراسية</div>
+      <div id="sidebarChapters" class="space-y-1.5"></div>
+    </div>
+
+    <!-- Sidebar Footer -->
+    <div class="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+      <span id="footerCourse">4023562-3 &amp; 4022146-1 | UQU</span>
+      <button id="resetBtn" onclick="confirmResetInline()" class="text-rose-600 dark:text-rose-400 font-bold hover:underline">تصفير السجل</button>
+    </div>
+    <!-- Inline Reset Confirmation (no window.confirm) -->
+    <div id="resetConfirmBox" class="hidden p-3 bg-rose-50 dark:bg-rose-950/60 border-t border-rose-200 dark:border-rose-800 text-xs space-y-2">
+      <p id="resetConfirmText" class="font-bold text-rose-800 dark:text-rose-200">هل تريد مسح جميع بيانات التقدم والاختبارات؟</p>
+      <div class="flex gap-2">
+        <button onclick="executeReset()" id="resetYesBtn" class="flex-1 py-1.5 rounded-lg bg-rose-600 text-white font-bold">نعم، مسح</button>
+        <button onclick="cancelReset()" id="resetNoBtn" class="flex-1 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">إلغاء</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div id="mainWrapper" class="lg:mr-72 min-h-screen flex flex-col transition-all duration-200">
+
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slatebg-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleMobileNav(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" aria-label="Menu">☰</button>
+        <div class="truncate">
+          <h2 id="topViewTitle" class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white truncate">لوحة متابعة التقدم</h2>
+          <p id="topViewSub" class="text-xs text-slate-500 dark:text-slate-400 truncate">تتبع إنجازك الفعلي في جميع الفصول</p>
+        </div>
+      </div>
+
+      <!-- Controls: Language Toggle & Dark Mode -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="langToggleBtn" onclick="toggleLanguage()" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm font-bold hover:bg-indigo-100 transition">
+          English / عربي
+        </button>
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-amber-300 hover:bg-slate-200 transition" title="Theme">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- Dynamic View Container -->
+    <main id="appContent" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
+      <!-- Rendered dynamically by JS -->
+    </main>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- APPLICATION DATA & LOGIC                                                  -->
+  <!-- ========================================================================= -->
+  <script>
+    // =========================================================================
+    // 1. PERSISTENT USER STATE (Real Data Only - Starts Clean at 0)
+    // =========================================================================
+    const STORAGE_KEY = 'chem_study_hub_v1';
+    const defaultState = {
+      lang: 'ar',
+      dark: false,
+      view: 'dashboard', // dashboard | learn | review | flashcards | quiz
+      activeChapter: 'sep', // sep | thermal | colloids | classrule
+      studiedLessons: [], // array of lesson IDs e.g. 'sep-1'
+      flashStatus: {}, // { cardId: 'mastered' | 'review' }
+      flashReviewedCount: 0,
+      quizHistory: [], // { date, chapter, difficulty, score, total, pct }
+      missedQuestions: [], // array of question IDs
+      lastActivity: null, // { ar, en, time }
+      classRuleNotes: '' // student can paste their own Class Rule lecture notes here
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...defaultState };
+        return { ...defaultState, ...JSON.parse(raw) };
+      } catch (e) {
+        return { ...defaultState };
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function recordActivity(ar, en) {
+      const now = new Date();
+      state.lastActivity = {
+        ar, en,
+        time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' - ' + now.toLocaleDateString()
+      };
+      saveState();
+    }
+
+    // Helper for bilingual text
+    const t = (obj) => (typeof obj === 'string' ? obj : (obj[state.lang] || obj.ar));
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    // =========================================================================
+    // 2. CHAPTERS & ACADEMIC CURRICULUM DATA (Verified from Uploaded PDF + Refs)
+    // =========================================================================
+    const CHAPTERS = [
+      {
+        id: 'sep',
+        icon: '⚗️',
+        color: 'teal',
+        name: { ar: 'طرق الفصل', en: 'Separation Methods' },
+        sourceBadge: { ar: 'المصدر: محاضرات المقرر المرفوعة (Lec 1–10)', en: 'Source: Uploaded Course Lectures (Lec 1–10)' },
+        lessons: [
+          {
+            id: 'sep-1',
+            level: { ar: 'المستوى الأساسي → المتوسط', en: 'Basic → Intermediate' },
+            title: { ar: 'الاستخلاص بالمذيبات (Solvent Extraction)', en: 'Solvent Extraction (Liquid–Liquid Extraction)' },
+            objectives: {
+              ar: ['فهم مبدأ الاستخلاص سائل–سائل وشروط اختيار المذيب العضوي.', 'تطبيق قوانين معامل التوزيع (K, D) ونسبة الاستخلاص (%E).', 'المقارنة الحسابية بين الاستخلاص الفردي والمتتالي وتأثير pH.'],
+              en: ['Understand liquid–liquid extraction principles and organic solvent criteria.', 'Apply partition/distribution coefficient (K, D) and percent extracted (%E) equations.', 'Compare single vs. successive extractions and explain pH effects on ionizable analytes.']
+            },
+            definitions: [
+              {
+                term: 'Liquid–Liquid Extraction | الاستخلاص سائل–سائل',
+                ar: 'طريقة لفصل ونقل مذاب من طور سائل إلى طور سائل آخر غير ممتزج معه (غالباً طبقة مائية وأخرى عضوية) بالاعتماد على فرق الذوبانية.',
+                en: 'A method by which a solute is transferred from one liquid phase to another immiscible liquid phase (typically aqueous and organic) based on solubility differences.'
+              },
+              {
+                term: 'Distribution / Partition Coefficient (K, D) | معامل التوزيع',
+                ar: 'النسبة الثابتة عند الاتزان لتركيز المذاب في الطور العضوي (طور الاستخلاص) إلى تركيزه في الطور المائي عند ثبات درجة الحرارة.',
+                en: 'The equilibrium ratio of solute concentration in the extract (organic) phase to its concentration in the raffinate (aqueous) phase at constant temperature.'
+              },
+              {
+                term: 'Successive Extraction | الاستخلاص المتتالي',
+                ar: 'إجراء الاستخلاص بنفس الحجم الكلي للمذيب العضوي ولكن مقسماً على عدة دفعات صغيرة متتالية، وهو أكثر كفاءة بكثير من دفعة واحدة كبيرة.',
+                en: 'Extracting with the same total volume of organic solvent divided into several smaller portions, which is significantly more efficient than a single large extraction.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'يُوضع المحلول المائي والمذيب العضوي غير الممتزج (مثل Diethyl ether أو Methylene chloride) في قمع الفصل (Separatory Funnel).',
+                'يُرج القمع لزيادة مساحة التلامس حتى يصل المذاب إلى حالة الاتزان الديناميكي بين الطورين.',
+                'يُترك الخليط لينفصل إلى طبقتين حسب الكثافة (السائل الأعلى كثافة في الأسفل).',
+                'تُفتح الصنبور لتصريف الطبقة السفلية وفصلها، وتُكرر العملية بدفعات جديدة لزيادة كفاءة الاستخلاص.'
+              ],
+              en: [
+                'Place the aqueous solution and an immiscible organic solvent (e.g., diethyl ether or methylene chloride) into a separatory funnel.',
+                'Shake the funnel to maximize interfacial contact until the solute reaches equilibrium distribution between both phases.',
+                'Allow the mixture to separate into two distinct layers according to density (denser liquid settles at the bottom).',
+                'Drain the lower layer via the stopcock and repeat with fresh smaller solvent portions for higher efficiency.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'معامل التوزيع (K أو D)', en: 'Distribution Coefficient' }, html: `<span class="eq">K = <span class="frac"><span>S<sub>e</sub></span><span>S<sub>r</sub></span></span> , &nbsp; D = <span class="frac"><span>[S]<sub>org</sub></span><span>[S]<sub>aq</sub></span></span></span>` },
+              { label: { ar: 'الكسر المتبقي بعد n استخلاصات (q)', en: 'Fraction Remaining After n Extractions' }, html: `<span class="eq">q = ( <span class="frac"><span>V<sub>1</sub></span><span>V<sub>1</sub> + K · V<sub>2</sub></span></span> )<sup>n</sup></span>` },
+              { label: { ar: 'النسبة المئوية المستخلصة (%E)', en: 'Percent Extracted (%E)' }, html: `<span class="eq">%E = <span class="frac"><span>100 · D</span><span>D + (V<sub>a</sub> / V<sub>o</sub>)</span></span></span>` },
+              { label: { ar: 'تأثير pH على نسبة التوزيع (D)', en: 'pH Effect on Distribution Ratio' }, html: `<span class="eq">D = <span class="frac"><span>K · K<sub>a</sub></span><span>[H<sup>+</sup>] + K<sub>a</sub></span></span></span>` }
+            ],
+            labExample: {
+              ar: 'مثال اختبار جامعة أم القرى: استخلاص 200 mL من محلول مائي (K=5) باستخدام 400 mL إيثر. دفعة واحدة (n=1, V₂=400) تُبقي 9.09% في الماء، بينما 4 دفعات (n=4, V₂=100) تُبقي 0.66% فقط (كفاءة استخلاص 99.34%).',
+              en: 'UQU Midterm Example: Extracting 200 mL aqueous solution (K=5) with 400 mL diethyl ether. One extraction (n=1, V₂=400) leaves 9.09% in water, whereas four extractions (n=4, V₂=100) leave only 0.66% (99.34% extracted).'
+            },
+            examTips: {
+              ar: '• الأنواع المشحونة (Charged species) تذوب في الماء أكثر من المذيب العضوي.\n• لاستخلاص حمض HA للماء نرفع pH (يتحول إلى A⁻)، وللقاعدة B نخفض pH (تتحول إلى BH⁺).\n• النسبة المستخلصة (%E) تعتمد على نسبة الحجوم، بينما D ثابت لا يعتمد على الحجوم.',
+              en: '• Charged species are more soluble in water than in organic solvents.\n• To extract an acid HA into water, raise pH (forms A⁻); for a base B, lower pH (forms BH⁺).\n• %E depends on volume ratio (Va/Vo), whereas D is independent of volume ratio.'
+            },
+            diagramId: 'svg-extraction'
+          },
+          {
+            id: 'sep-2',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'نظرية الكروماتوغرافيا ومعادلة فان ديمتر', en: 'Chromatography Theory & Van Deemter Equation' },
+            objectives: {
+              ar: ['تفسير عناصر الكروماتوغرام (t_M, t_R, W_b, W_1/2).', 'حساب عامل السعة (k\') وعدد الصفائح النظرية (N) والدقة (R_s).', 'تحليل أسباب اتساع الحزم الخمسة ومعادلة فان ديمتر.'],
+              en: ['Interpret chromatogram parameters (t_M, t_R, W_b, W_1/2).', 'Calculate capacity factor (k\'), theoretical plates (N), selectivity (α), and resolution (R_s).', 'Analyze the five causes of band broadening and the Van Deemter equation.']
+            },
+            definitions: [
+              {
+                term: 'Chromatography | الكروماتوغرافيا',
+                ar: 'تقنية فصل تعتمد على اختلاف تفاعل مكونات المخلوط بين طورين: طور متحرك (Mobile phase) وطور ثابت (Stationary phase).',
+                en: 'A separation technique based on differential interactions of analytes between a mobile phase and a stationary phase.'
+              },
+              {
+                term: 'Capacity Factor (k\') | عامل السعة / الاحتجاز',
+                ar: 'مقياس عالمي للاحتجاز مستقل عن طول العمود ومعدل التدفق؛ يكون الفصل مثالياً (Optimum) عندما تكون قيمته بين 2 و 10.',
+                en: 'A universal retention measure independent of column length and flow rate; separation is optimum when k\' = 2–10.'
+              },
+              {
+                term: 'Resolution (R_s) | دقة الفصل',
+                ar: 'المقياس الأفضل لتقييم فصل قمتين متجاورتين لأنه يأخذ في الاعتبار كلاً من زمن الاحتجاز وعرض القمة عند القاعدة؛ R_s = 1.5 تمثل فصلاً تاماً عند خط الأساس.',
+                en: 'The preferred separation metric because it accounts for both retention time and peak baseline width; R_s = 1.5 represents complete baseline resolution.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'تُحقن العينة في الطور المتحرك وتبدأ المكونات بالانتقال عبر العمود.',
+                'الأنواع غير المحتجزة تخرج عند الزمن الميت (t_M)، بينما تتأخر المحللات حسب قوة تفاعلها مع الطور الثابت (t_R).',
+                'أثناء الحركة تتسع الحزم بسبب 5 عمليات حركية: الانتشار الدوامي (A)، الانتشار الطولي (B)، وانتقال الكتلة في الطور المتحرك والراكد والثابت (C).',
+                'تُضبط السرعة الخطية عند القيمة المثلى μ_opt = √(B/C) لتقليل ارتفاع الصفيحة (H) وتحقيق أعلى كفاءة.'
+              ],
+              en: [
+                'The sample is injected into the mobile phase and migrates through the column.',
+                'Unretained species elute at dead time (t_M), while retained analytes elute later at retention time (t_R).',
+                'Bands broaden via 5 kinetic processes: eddy diffusion, mobile/stagnant/stationary phase mass transfer, and longitudinal diffusion.',
+                'Operating near optimum linear velocity μ_opt = √(B/C) minimizes plate height (H) for maximum column efficiency.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'عامل السعة (k\')', en: 'Capacity Factor (k\')' }, html: `<span class="eq">k' = <span class="frac"><span>t<sub>R</sub> − t<sub>M</sub></span><span>t<sub>M</sub></span></span></span>` },
+              { label: { ar: 'الصفائح النظرية وارتفاع الصفيحة (N, H)', en: 'Theoretical Plates & Plate Height' }, html: `<span class="eq">N = 16(<span class="frac"><span>t<sub>R</sub></span><span>W<sub>b</sub></span></span>)<sup>2</sup> = 5.54(<span class="frac"><span>t<sub>R</sub></span><span>W<sub>1/2</sub></span></span>)<sup>2</sup> , &nbsp; H = <span class="frac"><span>L</span><span>N</span></span></span>` },
+              { label: { ar: 'معادلة فان ديمتر (Van Deemter)', en: 'Van Deemter Equation' }, html: `<span class="eq">H = A + <span class="frac"><span>B</span><span>μ</span></span> + C·μ , &nbsp; μ<sub>opt</sub> = √(B/C)</span>` },
+              { label: { ar: 'الانتقائية (α) والدقة (R_s)', en: 'Selectivity (α) & Resolution (R_s)' }, html: `<span class="eq">α = <span class="frac"><span>k'<sub>2</sub></span><span>k'<sub>1</sub></span></span> , &nbsp; R<sub>s</sub> = <span class="frac"><span>t<sub>R2</sub> − t<sub>R1</sub></span><span>(W<sub>b1</sub> + W<sub>b2</sub>)/2</span></span></span>` }
+            ],
+            labExample: {
+              ar: 'تطبيق مخبري: إذا خرجت مادة غير محتجزة عند t_M = 1.5 min والمحلل عند t_R = 9.0 min، فإن k\' = (9.0 - 1.5)/1.5 = 5.0 (ضمن المدى المثالي 2–10).',
+              en: 'Lab Application: If an unretained peak elutes at t_M = 1.5 min and an analyte at t_R = 9.0 min, k\' = (9.0 - 1.5)/1.5 = 5.0 (within the optimum 2–10 range).'
+            },
+            examTips: {
+              ar: '• k\' ≤ 1 فصل ضعيف (Poor) | k\' = 2–10 مثالي (Optimum) | k\' > 30 بطيء (Slow).\n• انتبه للخطأ الشائع: القانون الصحيح هو (t_R - t_M) / t_M وليس مقسوماً على t_R.\n• R_s = 1.0 مقبولة لمعظم الفصول، و R_s = 1.5 مثالية (Baseline).',
+              en: '• k\' ≤ 1 is poor | k\' = 2–10 is optimum | k\' > 30 is slow.\n• Common trap: The denominator in k\' is t_M, NOT t_R.\n• R_s = 1.0 is adequate; R_s = 1.5 is complete baseline separation.'
+            },
+            diagramId: 'svg-chromatogram'
+          },
+          {
+            id: 'sep-3',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'تصنيف الكروماتوغرافيا وأنواع الكروماتوغرافيا السائلة (LC & HPLC)', en: 'Chromatography Classifications, 5 LC Types & HPLC' },
+            objectives: {
+              ar: ['تصنيف الكروماتوغرافيا حسب هندسة النظام (العمود والمستوية) وحالة الطورين.', 'التمييز الدقيق بين آليات الفصل الخمس في الكروماتوغرافيا السائلة (الامتزاز، التجزئة، التبادل الأيوني، الاستبعاد الحجمي، الألفة).', 'فهم مكونات جهاز HPLC والفرق بين الطور العادي (NPLC) والطور المعكوس (RPLC).'],
+              en: ['Classify chromatography by geometry (Column vs. Planar) and phase states (GLC, GSC, LLC, LSC).', 'Distinguish all 5 Liquid Chromatography mechanisms (Adsorption, Partition, IEC, SEC, Affinity).', 'Understand HPLC instrumentation, column specs, and Normal-Phase vs. Reversed-Phase LC.']
+            },
+            definitions: [
+              {
+                term: 'Classification by Geometry & Phases | التصنيف حسب الشكل والأطوار',
+                ar: 'تنقسم هندسياً إلى: كروماتوغرافيا العمود (Column: GLC, GSC, LLC, LSC) وكروماتوغرافيا مستوية (Planar: TLC, PC).',
+                en: 'Geometrically divided into Column Chromatography (GLC, GSC, LLC, LSC) and Planar Chromatography (TLC, PC).'
+              },
+              {
+                term: '1. Adsorption Chromatography (LSC) | كروماتوغرافيا الامتزاز',
+                ar: 'طور ثابت صلب (سيليكا حامضية قليلاً، ألومينا قاعدية قليلاً، فحم غير قطبي، فلوريسيل، بولي أميد)؛ تفصل المركبات غير القطبية نسبياً (MW < 5000) والأيزومرات الهندسية (cis/trans, o/m/p).',
+                en: 'Solid stationary phase (Silica, Alumina, Charcoal, Florisil, Polyamides); separates relatively nonpolar species (MW < 5000) and geometrical isomers (cis/trans, o/m/p).'
+              },
+              {
+                term: '2. Partition Chromatography (NPLC & RPLC) | كروماتوغرافيا التجزئة',
+                ar: 'تجزئة المذاب بين طورين سائلين: في الطور العادي (NPLC) الطور الثابت قطبي وتخرج المواد غير القطبية أولاً؛ وفي الطور المعكوس (RPLC) الطور الثابت غير قطبي (مثل C18) وتخرج الأكثر قطبية أولاً.',
+                en: 'Solute partitions between two liquids: in NPLC, polar SP elutes nonpolar analytes first; in RPLC, nonpolar SP (e.g., C18) elutes most polar analytes first.'
+              },
+              {
+                term: '3. Ion-Exchange (IEC), 4. Size-Exclusion (SEC) & 5. Affinity | التبادل الأيوني، الاستبعاد الحجمي، والألفة',
+                ar: 'IEC: راتنجات مشحونة (−SO₃⁻ للكاتيونات، −N(CH₃)₃⁺ للأنيونات) وتزداد الألفة بزيادة التكافؤ (Na⁺ < Ca²⁺ < Al³⁺ < Th⁴⁺). SEC: الجزيئات الكبيرة تُستبعد من المسام وتخرج أولاً. Affinity: الأكثر انتقائية (ارتباط جسم مضاد ببروتين محدد).',
+                en: 'IEC: charged resins (−SO₃⁻ cation, −N(CH₃)₃⁺ anion); affinity rises with valency (Na⁺ < Ca²⁺ < Al³⁺ < Th⁴⁺). SEC: large molecules are excluded from pores and elute FIRST. Affinity: most selective (antibody–protein).'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'في HPLC: يُنزع الهواء من المذيب (Degasser لمنع الفقاعات) ← مضخة الضغط العالي ← الحاقن (بأقصر أنبوب ممكن لمنع اتساع الحزمة) ← العمود (فولاذ مقاوم للصدأ بقطر 3–5 mm وطول 10–30 cm محشو بسيليكا جل) ← الكاشف (UV, PDA, RI, Fluorescence, ELSD, MS).',
+                'الطور المتحرك القوي (Strong MP): مذيب يشبه الطور الثابت في قطبيته فيطرد المذاب بسرعة (k\' صغيرة)؛ فالماء/الميثانول قوي للسيليكا القطبية وضعيف للفحم غير القطبي.',
+                'مبادلات IEC حسب التطبيق: الراتنجات (Resins) للجزيئات الصغيرة، الهلام (Gels) للبروتينات والأحماض النووية، المبادلات غير العضوية للظروف القاسية (حرارة عالية، إشعاع، مؤكسدات قوية).',
+                'تُستخدم IEC في معالجة المياه: إزالة عسر الماء (راتنج Na⁺ يستبدل Ca²⁺/Mg²⁺ ويُجدد بـ NaCl)، وإنتاج ماء منزوع الأيونات (راتنج H⁺ + راتنج OH⁻).'
+              ],
+              en: [
+                'In HPLC: Mobile phase is degassed (removes air bubbles) → High-pressure pump → Injector (shortest tubing to minimize band spreading) → Stainless steel column (3–5 mm ID, 10–30 cm, silica gel) → Detector (UV, PDA, RI, ELSD, MS).',
+                'Strong Mobile Phase: A solvent similar in polarity to the SP that rapidly elutes solutes (small k\'); polar solvents are strong for silica/alumina and weak for charcoal.',
+                'IEC Exchangers: Resins (small molecules), Gels (proteins/nucleic acids), Inorganic exchangers (harsh conditions: high T, radiation, strong oxidizers).',
+                'Water Treatment via IEC: Softening uses Na⁺ cation resin (regenerated with NaCl); Deionization uses both H⁺ cation and OH⁻ anion resins.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'ترتيب التبادل الأيوني حسب التكافؤ والحجم المميّه', en: 'IEC Selectivity by Valency & Hydrated Size' }, html: `<span class="eq">Na<sup>+</sup> &lt; Ca<sup>2+</sup> &lt; Al<sup>3+</sup> &lt; Th<sup>4+</sup> &nbsp;|&nbsp; Li<sup>+</sup> &lt; Na<sup>+</sup> &lt; K<sup>+</sup> &lt; Rb<sup>+</sup> &lt; Cs<sup>+</sup></span>` }
+            ],
+            labExample: {
+              ar: 'معاملات تقييم جهاز HPLC (Evaluation Parameters): الكفاءة (Efficiency)، الدقة (Resolution)، الخمول (Inertness)، معامل الاحتجاز (Retention index)، نزف العمود (Column bleed)، وعامل السعة (Capacity factor).',
+              en: 'HPLC System Evaluation Parameters: Efficiency, Resolution, Inertness, Retention Index, Column Bleed, and Capacity Factor.'
+            },
+            examTips: {
+              ar: '• عيوب كروماتوغرافيا الامتزاز (Adsorption): احتجاز قوي جداً لبعض المذابات، تغيرات حفزية، وقمم غير متماثلة.\n• يُجدَّد راتنج التبادل الكاتيوني بحمض قوي مثل HCl (أو NaCl في تيسير المياه).\n• في الاستبعاد الحجمي (Gel filtration / permeation) تخرج الجزيئات الأكبر حجماً أولاً.',
+              en: '• Adsorption LC drawbacks: very strong retention, catalytic changes, and non-symmetrical peaks.\n• Cation-exchange resin is regenerated with strong acid (HCl) or NaCl for water softening.\n• In Molecular/Size-Exclusion (SEC), larger molecules ALWAYS elute faster.'
+            },
+            diagramId: 'svg-hplc'
+          },
+          {
+            id: 'sep-4',
+            level: { ar: 'المستوى الأساسي → المتوسط', en: 'Basic → Intermediate' },
+            title: { ar: 'الكروماتوغرافيا المستوية (TLC, HPTLC, PC) والرحلان الكهربائي', en: 'Planar Chromatography (TLC, HPTLC, PC) & Electrophoresis' },
+            objectives: {
+              ar: ['المقارنة بين كروماتوغرافيا الطبقة الرقيقة (TLC) وعالية الأداء (HPTLC) والورق (PC).', 'حساب معامل الإعاقة (R_f) وتفسير علاقته بالألفة للطور الثابت والمتحرك.', 'فهم مبدأ الرحلان الكهربائي (Electrophoresis) والعوامل الخمسة المؤثرة في سرعة الهجرة.'],
+              en: ['Compare Thin-Layer (TLC), High-Performance TLC (HPTLC), and Paper Chromatography (PC).', 'Calculate R_f values and interpret affinity toward stationary vs. mobile phases.', 'Explain Electrophoresis principles and the 5 factors affecting ion migration rate.']
+            },
+            definitions: [
+              {
+                term: 'Thin-Layer Chromatography (TLC & HPTLC) | كروماتوغرافيا الطبقة الرقيقة',
+                ar: 'طور ثابت على شكل طبقة رقيقة منتظمة السُمك (0.1–0.3 mm) من سيليكا جل أو ألومينا مطلية على لوح زجاجي أو ألمنيوم بوجود مادة رابطة (مثل كبريتات الكالسيوم). والفرق الأساسي في HPTLC هو استخدام حبيبات أدق (Finer particles) لفصل أسرع وأكفأ بعينة أصغر.',
+                en: 'A thin uniform film (0.1–0.3 mm) of silica gel or alumina coated with a binder (e.g., CaSO₄) on glass/aluminum. HPTLC differs mainly in finer SP particle size, giving faster, more efficient separations with smaller samples.'
+              },
+              {
+                term: 'Paper Chromatography (PC) | كروماتوغرافيا الورق',
+                ar: 'تقنية مستوية نوعية تعتمد على التجزئة (Partition)؛ الطور الثابت هو الماء الممتز على ألياف السليلوز في ورق الترشيح، والطور المتحرك مذيب عضوي. أنماط التطوير: صاعد (Ascending)، هابط (Descending)، وشعاعي (Radial).',
+                en: 'Planar qualitative partition chromatography where SP is water adsorbed on cellulose fibers and MP is an organic solvent. Development modes: Ascending, Descending, and Radial.'
+              },
+              {
+                term: 'Electrophoresis | الرحلان الكهربائي',
+                ar: 'فصل المواد القابلة للتأين (البروتينات، الأحماض الأمينية، الأحماض النووية، الجسيمات الغروية) بناءً على هجرة الجسيمات المشحونة نحو الأقطاب المخالفة تحت تأثير مجال كهربائي.',
+                en: 'Separation of ionizable substances (proteins, amino acids, nucleic acids, colloids) via migration of charged particles toward oppositely charged electrodes under an electric field.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'خطوات TLC: اختيار اللوح والمذيب وحوض التطوير ← تنقيط العينة على خط البداية (Origin) ← تطوير اللوح بالخاصية الشعرية ← الكشف عن البقع (باللون الطبيعي، أو الفلورة/الأشعة UV، أو الرش بكواشف كيميائية مثل النينهيدرين Ninhydrin للأحماض الأمينية) ← حساب R_f.',
+                'تفسير R_f: كلما اقتربت القيمة من 0 زاد انجذاب المادة للطور الثابت (SP)؛ وكلما اقتربت من 1 زادت ألفتها للطور المتحرك (MP) وتحركت مسافة أكبر.',
+                'العوامل الخمسة المؤثرة في سرعة الهجرة في الرحلان الكهربائي: (1) صافي شحنة الجزيء، (2) حجم وشكل الجسيم، (3) شدة المجال الكهربائي، (4) خواص الوسط الداعم، (5) درجة حرارة التشغيل.'
+              ],
+              en: [
+                'TLC Procedure: Choose plate/solvent/chamber → Spot sample at origin → Develop plate → Detect spots (natural color, UV fluorescence, or chemical spray like ninhydrin for amino acids) → Calculate R_f.',
+                'Interpreting R_f: Closer to 0 means stronger attraction to SP; closer to 1 means greater affinity for MP and farther migration.',
+                '5 Factors Affecting Electrophoresis Migration Rate: (1) Net charge, (2) Size & shape, (3) Electric field strength, (4) Supporting medium properties, (5) Operating temperature.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'معامل الإعاقة (Retardation Factor)', en: 'Retardation Factor (R_f)' }, html: `<span class="eq">R<sub>f</sub> = <span class="frac"><span>Distance travelled by spot center</span><span>Distance travelled by solvent front</span></span></span>` }
+            ],
+            labExample: {
+              ar: 'تمرين المحاضرة 7: إذا قطعت جبهة المذيب 5.0 cm، وكانت مسافات المكونات A=3.0 cm (R_f=0.60)، B=2.0 cm (R_f=0.40)، C=0.8 cm (R_f=0.16)، D=4.0 cm (R_f=0.80)؛ فإن C هو الأكثر انجذاباً للطور الثابت (أقل R_f) و D هو الأكثر انجذاباً للطور المتحرك (أعلى R_f).',
+              en: 'Lecture 7 Practice: With solvent front = 5.0 cm, A = 3.0 cm (R_f=0.60), B = 2.0 cm (0.40), C = 0.8 cm (0.16), D = 4.0 cm (0.80). Component C has highest affinity to SP; D has highest affinity to MP.'
+            },
+            examTips: {
+              ar: '• آلية TLC قد تكون امتزازاً (سيليكا/ألومينا) أو تجزئة (ماء على سيليكا) أو تبادلاً أيونياً، بينما PC تعتمد على التجزئة فقط.\n• تطبيقات TLC و PC: فصل المكونات، التعرف عليها، فحص النقاء، ومتابعة سير التفاعل الكيميائي (كما يمكن استخدام TLC كمياً).',
+              en: '• TLC can operate by adsorption, partition, or ion-exchange, whereas PC operates by partition.\n• TLC & PC Applications: separating components, identification, purity check, monitoring reaction progress (TLC can also be quantitative).'
+            },
+            diagramId: 'svg-planar'
+          },
+          {
+            id: 'sep-5',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'الكروماتوغرافيا الغازية (Gas Chromatography - GC): المبدأ، الأجهزة، الأعمدة والكواشف', en: 'Gas Chromatography (GC): Principles, Instrumentation, Columns & Detectors' },
+            objectives: {
+              ar: ['التمييز بين GLC و GSC وفهم شروط الغاز الحامل (Carrier Gas) ونظام الحقن.', 'المقارنة بين الأعمدة المعبأة (Packed) والأعمدة الشعرية (WCOT, SCOT, PLOT) وبرمجة الحرارة.', 'تفسير آلية ومميزات كواشف GC الأربعة (TCD, FID, ECD, GC-MS) والتحليل النوعي والكمي (المعيار الداخلي).'],
+              en: ['Distinguish GLC vs. GSC and understand carrier gas properties and injection systems.', 'Compare Packed vs. Capillary columns (WCOT, SCOT, PLOT), stationary phases, and temperature programming.', 'Master GC detectors (TCD, FID, ECD, GC-MS), quantitative Internal Standard method, and LC vs. GC.']
+            },
+            definitions: [
+              {
+                term: 'GLC vs. GSC | الكروماتوغرافيا غاز–سائل مقابل غاز–صلب',
+                ar: 'في GLC الطور الثابت سائل (بوليمرات مستقرة حرارياً مثل Polysiloxanes و Carbowax) ويفصل المركبات المتطايرة والمستقرة حرارياً. في GSC الطور الثابت صلب (امتزاز فيزيائي) ويفصل الغازات دائمة التطاير ذات الكتلة الجزيئية المنخفضة (مكونات الهواء، H₂S, CO, NO) والأيزومرات الهندسية.',
+                en: 'GLC uses a thermally stable liquid SP (polysiloxanes, Carbowax) for volatile compounds. GSC uses a solid SP (physical adsorption) for low-MW permanent gases (air, H₂S, CO, NO) and geometrical isomers.'
+              },
+              {
+                term: 'Carrier Gas (Mobile Phase) | الغاز الحامل (He, H₂, N₂, Ar)',
+                ar: 'يشترط أن يكون عالي النقاء (>99.9%)، خاملاً كيميائياً، ومتوافقاً مع الكاشف. الهيدروجين (H₂) أفضل توصيل حراري لكنه قابل للاشتعال ويتفاعل مع المركبات غير المشبعة؛ الهيليوم (He) توصيله ممتاز لكنه غالٍ؛ النيتروجين (N₂) رخيص لكنه يقلل الحساسية.',
+                en: 'Must be >99.9% pure, chemically inert, and detector-compatible. H₂: best thermal conductivity but flammable & reacts with unsaturates; He: excellent conductivity but expensive; N₂: cheap but lower sensitivity.'
+              },
+              {
+                term: 'Packed vs. Capillary Columns | الأعمدة المعبأة مقابل الشعرية (Open-Tubular)',
+                ar: 'المعبأة (Packed): طول 1–10 m، قطر 0.2–0.6 cm، ~1000 صفيحة/متر، سعة عينة عالية (حتى 20 µL) وأرخص. الشعرية (Capillary): سيليكا منصهرة طولها 15–100 m، قطر 0.1–0.53 mm، حتى مليون صفيحة، دقة أعلى وزمن أقصر وحساسية أكبر لكن سعة عينة صغيرة (~10⁻³ mL). أنواعها: WCOT (الأعلى كفاءة)، SCOT (بطانة صلبة وسعة أكبر)، PLOT (طور صلب).',
+                en: 'Packed: 1–10 m, 0.2–0.6 cm ID, 1000 plates/m, high capacity (up to 20 µL), cheaper. Capillary (fused silica): 15–100 m, 0.1–0.53 mm ID, up to 10⁶ plates, higher resolution/speed/sensitivity, smaller capacity (~10⁻³ mL). Types: WCOT (most efficient), SCOT (higher capacity), PLOT (solid bonded).'
+              },
+              {
+                term: 'GC Detectors (TCD, FID, ECD, GC-MS) | كواشف الكروماتوغرافيا الغازية',
+                ar: 'TCD: شامل غير متلف (فتيل ساخن يبرده He، حساسية 10⁻⁷ g/s، حساس للتدفق). FID: للعضويات، متلف (لهب H₂+هواء)، أدق بـ 1000 مرة من TCD ولا يستجيب للماء أو الهواء أو CS₂. ECD: شديد الانتقائية للهالوجينات والنيترو والكبريت (مصدر بيتا ³H أو ⁶³Ni، للمبيدات المكلورة). GC-MS: يفصل الأيونات حسب نسبة الكتلة للشحنة (m/z) لتشخيص المركبات المجهولة.',
+                en: 'TCD: universal, non-destructive (heated filament cooled by He; ~10⁻⁷ g/s; flow-sensitive). FID: organics, destructive (H₂/air flame; 1000× better LOD than TCD; blind to H₂O, air, CS₂). ECD: ultra-selective for halogens/nitro/S (³H or ⁶³Ni β-emitter; pesticides). GC-MS: separates ions by m/z (quadrupole/ion trap) for unknown identification.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'الحقن (Sample Injection): تُحقن العينة بمحقنة دقيقة عبر حاجز مطاطي (Rubber septum) إلى منفذ تبخير فوري حرارته أعلى بـ 50°C من درجة غليان أقل مكون تطايراً. للأعمدة الشعرية يُستخدم نظام الحقن المقسّم/غير المقسّم (Split/Splitless)، وللعمل الكمي عالي التكرارية يُستخدم صمام العينة الدوّار (Rotary valve, <0.5% خطأ).',
+                'الفرن وبرمجة الحرارة: عند ثبات درجة حرارة الفرن يُسمى التحليل Isothermal، وعند رفعها تدريجياً يُسمى Temperature Programming لتحسين فصل المخاليط واسعة مدى الغليان.',
+                'الطور الثابت وتقليل نزف العمود (Column Bleed): إدخال مجموعات الفينيل (Phenyl) أو الكاربوران (Carborane) في سلسلة السيلوكسان يقوي البوليمر ويقلل تحلله ونزفه عند الحرارة العالية.',
+                'التحليل النوعي والكمي: النوعي بمقارنة زمن الاحتجاز أو إضافة عينة قياسية (Spiking) أو الربط بـ GC-MS؛ والكمي بقياس ارتفاع القمة أو مساحتها (الارتفاع × العرض عند نصف الارتفاع يدوياً)، وتُحقق أعلى دقة (0.5%–1%) بطريقة المعيار الداخلي (Internal Standard) الذي يُضاف للعينات والمعايير ويكون غائباً عن العينة الأصلية وقريباً ومنفصلاً عن قمة المحلل.'
+              ],
+              en: [
+                'Sample Injection: Micro-syringe injects through a rubber septum into a flash vaporizer heated ~50°C above the least volatile component\'s boiling point. Capillary columns use Split/Splitless injection; rotary valves give <0.5% reproducibility.',
+                'Oven Control: Constant oven temperature = Isothermal; ramping oven temperature = Temperature Programming (better for wide boiling-range mixtures).',
+                'Stationary Phase Stability: Incorporating phenyl or carborane groups into polysiloxane stiffens the backbone, reducing thermal degradation and column bleed.',
+                'Qualitative & Quantitative GC: Qualitative uses retention time matching, spiking, or hyphenated GC-MS. Quantitative uses peak height/area; highest precision (0.5–1%) uses the Internal Standard method (absent from sample, well-separated, eluting near analyte).'
+              ]
+            },
+            equations: [
+              { label: { ar: 'شروط منفذ الحقن وتقدير المساحة يدوياً', en: 'Injector Temp Rule & Manual Peak Area' }, html: `<span class="eq">T<sub>inj</sub> ≈ b.p.<sub>max</sub> + 50 °C &nbsp;|&nbsp; Area ≈ Height × W<sub>1/2</sub></span>` }
+            ],
+            labExample: {
+              ar: 'مقارنة LC مقابل GC في المختبر: تتفوق LC في فصل المواد غير المتطايرة، والمواد الحساسة للحرارة (Thermally labile)، والبوليمرات والمركبات الحيوية، كما أن معظم كواشفها غير متلفة والاحتجاز فيها يعتمد على الطورين (أكثر مرونة). عيب LC مقارنة بـ GC هو زيادة اتساع الحزم (Band broadening) بسبب بطء الانتشار في السوائل مقارنة بالغازات.',
+              en: 'LC vs. GC Comparison: LC excels for non-volatile, thermally labile, polymeric, and biological samples; most LC detectors are non-destructive and both phases affect retention. LC\'s main drawback vs. GC is greater band broadening due to lower diffusion coefficients in liquids.'
+            },
+            examTips: {
+              ar: '• تحذير تشغيل TCD: يجب إبقاء الغاز متدفقاً قبل وبعد التشغيل وإبعاد الأكسجين تماماً حتى لا يذوب الفتيل الساخن أو يتأكسد!\n• كاشف FID لا يستجيب للماء (ميزة ضخمة لتحليل المركبات العضوية المتطايرة في عينات مائية مباشرة).\n• كاشف ECD لا يستجيب للأمينات والكحولات والهيدروكربونات، ومداه الخطي محدود.\n• الضغط الداخل في GC عادةً 10–50 psi (تدفق 25–150 mL/min للمعبأة، و 1–25 mL/min للشعرية).',
+              en: '• TCD Safety Note: Gas MUST flow before/after operation and O₂ must be excluded to prevent filament melting/oxidation.\n• FID is blind to water/air/CS₂—ideal for volatile organics in aqueous matrices without pretreatment.\n• ECD is insensitive to amines, alcohols, and hydrocarbons, and has a limited linear range.\n• Typical GC inlet pressure: 10–50 psi (25–150 mL/min packed; 1–25 mL/min capillary).'
+            },
+            diagramId: 'svg-gc'
+          }
+        ]
+      },
+      {
+        id: 'thermal',
+        icon: '🔥',
+        color: 'orange',
+        name: { ar: 'التحلل الحراري والتحليل الحراري', en: 'Thermal Decomposition & Analysis' },
+        sourceBadge: { ar: 'المصدر: محاضرات المقرر المرفوعة (Lec 11 & 12)', en: 'Source: Uploaded Course Lectures (Lec 11 & 12)' },
+        lessons: [
+          {
+            id: 'th-1',
+            level: { ar: 'المستوى الأساسي → المتوسط', en: 'Basic → Intermediate' },
+            title: { ar: 'التحليل الوزني الحراري (TGA & DTG) وآلية التحلل الحراري', en: 'Thermogravimetric Analysis (TGA & DTG) & Thermal Decomposition' },
+            objectives: {
+              ar: ['تعريف التحليل الحراري والتحلل الوزني الحراري (TGA).', 'تحديد مكونات جهاز TGA الستة والعوامل المؤثرة في المنحنى.', 'تفسير منحنيات TGA و DTG لتتبع خطوات التحلل الحراري والثبات الحراري.'],
+              en: ['Define thermal analysis and thermogravimetric analysis (TGA).', 'Identify the 6 core components of a TGA instrument and experimental factors.', 'Interpret TGA and DTG curves to elucidate thermal decomposition steps and stability.']
+            },
+            definitions: [
+              {
+                term: 'Thermal Analysis | التحليل الحراري',
+                ar: 'مجموعة تقنيات تُقاس فيها خاصية فيزيائية للمادة أو نواتج تفاعلها كدالة لدرجة الحرارة أثناء إخضاعها لبرنامج حراري متحكم فيه (تسخين، تبريد، أو ثبات حراري).',
+                en: 'A group of techniques in which a physical property of a substance and/or its reaction products is measured as a function of temperature under a controlled temperature program.'
+              },
+              {
+                term: 'Thermogravimetric Analysis (TGA) | التحليل الوزني الحراري',
+                ar: 'تقنية تقيس التغير في كتلة العينة أثناء إخضاعها لمسح حراري (عادةً زيادة خطية في درجة الحرارة) داخل جو غازي متحكم فيه.',
+                en: 'A technique measuring the variation in sample mass undergoing temperature scanning (usually linear heating) in a controlled atmosphere.'
+              },
+              {
+                term: 'Derivative Thermogram (DTG) | المخطط الوزني الحراري المشتق',
+                ar: 'رسم معدل التغير في الكتلة بالنسبة للزمن أو الحرارة (dm/dt)؛ يوضح ويفصل خطوات التحلل الحراري المتداخلة بدقة أكبر من TGA.',
+                en: 'Plots the rate of mass change (dm/dt) versus temperature/time, resolving overlapping decomposition steps more clearly than standard TGA.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'تُوضع العينة في البوتقة (Sample pan) المعلقة بميزان حراري فائق الدقة (Thermobalance) داخل الفرن.',
+                'يُضبط الجو الغازي المطلوب (خامل مثل N₂ لدراسة التحلل الحراري البحت، أو مؤكسد مثل الهواء/O₂ للأكسدة).',
+                'يرفع مبرمج الحرارة درجة الحرارة بمعدل خطي ثابت (°C/min).',
+                'عند كل مرحلة تحلل حراري (فقدان ماء التبلور، تفكك كربونات أو أكسالات، إلخ) تنخفض الكتلة فتظهر خطوة في منحنى TGA وقمة واضحة في منحنى DTG.'
+              ],
+              en: [
+                'Place the sample in a crucible/pan attached to a precision thermobalance inside the furnace.',
+                'Establish the required gaseous atmosphere (inert N₂ for pure thermal decomposition, or air/O₂ for oxidation).',
+                'The temperature programmer ramps temperature linearly (°C/min).',
+                'At each thermal decomposition event (dehydration, decarboxylation, etc.), mass drops as a step in TGA and a sharp peak in DTG.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'مشتقة المنحنى الوزني الحراري (DTG)', en: 'DTG Rate Expression' }, html: `<span class="eq">DTG = <span class="frac"><span>dm</span><span>dt</span></span> &nbsp; (or <span class="frac"><span>dm</span><span>dT</span></span>)</span>` },
+              { label: { ar: 'النسبة المئوية للكتلة المتبقية', en: 'Residual Mass Percentage' }, html: `<span class="eq">%Mass = <span class="frac"><span>m<sub>T</sub></span><span>m<sub>0</sub></span></span> × 100%</span>` }
+            ],
+            labExample: {
+              ar: 'مثال التحلل الحراري متعدد الخطوات: تسخين أملاح مميّهة أو بوليمرات يظهر في TGA كخطوات متتابعة (الخطوة 1: فقدان الماء ~100–150°C، الخطوة 2: تفكك المركب وإطلاق غازات مثل CO₂ أو CO عند درجات أعلى)، مما يكشف التركيب الكيميائي والثبات الحراري.',
+              en: 'Multi-step Thermal Decomposition Example: Heating hydrated salts or polymers yields sequential TGA steps (Step 1: loss of moisture/hydration water ~100–150°C; Step 2: skeletal decomposition releasing gases like CO₂/CO), revealing composition and thermal stability.'
+            },
+            examTips: {
+              ar: '• مكونات TGA الستة: (1) ميزان حراري، (2) فرن، (3) مبرمج حرارة، (4) حامل/بوتقة عينة، (5) غلاف للجو الغازي، (6) حاسوب دقيق.\n• العوامل الأربعة المؤثرة في TGA: معدل التسخين وحجم العينة، حجم الحبيبات والتعبئة، شكل البوتقة، والجو الغازي.',
+              en: '• 6 TGA components: Thermobalance, Furnace, Temperature programmer, Sample holder/pan, Atmosphere enclosure, Microcomputer.\n• 4 Factors affecting TGA: Heating rate & sample size, particle size & packing, crucible shape, gaseous atmosphere.'
+            },
+            diagramId: 'svg-thermal'
+          },
+          {
+            id: 'th-2',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'التحليل الحراري التفاضلي (DTA) والمسعرية المسحية التفاضلية (DSC)', en: 'Differential Thermal Analysis (DTA) & Differential Scanning Calorimetry (DSC)' },
+            objectives: {
+              ar: ['التمييز الدقيق بين ما تقيسه كل من DTA و DSC.', 'تفسير القمم الماصة للحرارة (Endothermic) والطاردة للحرارة (Exothermic).', 'التعرف على تطبيقات DSC وأنواعها المتقدمة (MTDSC, HPDSC).'],
+              en: ['Clearly distinguish what DTA and DSC measure.', 'Interpret endothermic and exothermic deviations on DSC/DTA traces.', 'Identify DSC applications and variants (Conventional, Fast scan, MTDSC, HPDSC).']
+            },
+            definitions: [
+              {
+                term: 'Differential Thermal Analysis (DTA) | التحليل الحراري التفاضلي',
+                ar: 'تقنية تقيس فرق درجة الحرارة (ΔT) بين العينة ومادة مرجعية خاملة عند إخضاعهما لنفس البرنامج الحراري.',
+                en: 'Measures the temperature difference (ΔT) between a sample and an inert reference material subjected to the same controlled temperature program.'
+              },
+              {
+                term: 'Differential Scanning Calorimetry (DSC) | المسعرية المسحية التفاضلية',
+                ar: 'تقنية نوعية وكمية تقيس التدفق الحراري (الطاقة الممتصة أو المنبعثة) أثناء التحولات الفيزيائية والكيميائية للعينة مقارنة بالمرجع.',
+                en: 'A qualitative and quantitative technique measuring heat flow (energy absorbed or released) during physical and chemical transitions relative to a reference.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'تُوضع العينة في بوتقة وبجانبها بوتقة مرجعية خاملة (غالباً فارغة في DSC) داخل نفس الخلية/الفرن.',
+                'عند حدوث تحول ماص للحرارة (مثل الانصهار أو التحلل الحراري الماص) تمتص العينة طاقة فتظهر قمة موجبة (فوق خط الأساس في DSC القياسي).',
+                'عند حدوث تحول طارد للحرارة (مثل التبلور أو الأكسدة) تطلق العينة طاقة فتظهر قمة في الاتجاه المعاكس.',
+                'تُستخدم DSC لقياس السعة الحرارية، درجة الانتقال الزجاجي (T_g)، حرارة التفاعل (ΔH)، ونقاء الأدوية مثل Phenacetin.'
+              ],
+              en: [
+                'Place the sample pan alongside an inert reference pan (typically empty in DSC) inside the measurement furnace cell.',
+                'During an endothermic event (melting, endothermic decomposition), the sample absorbs energy—conventionally plotted above the baseline in DSC.',
+                'During an exothermic event (crystallization, oxidation), the sample releases energy in the opposite direction.',
+                'DSC quantifies heat capacities, glass transition temperature (T_g), reaction enthalpies (ΔH), and pharmaceutical purity (e.g., phenacetin).'
+              ]
+            },
+            equations: [
+              { label: { ar: 'إشارة DTA (فرق الحرارة)', en: 'DTA Signal' }, html: `<span class="eq">ΔT = T<sub>sample</sub> − T<sub>reference</sub></span>` }
+            ],
+            labExample: {
+              ar: 'مثال تطبيقي: بينما تكشف TGA التحولات المصحوبة بتغير في الكتلة فقط (مثل التفكك والتجفيف)، تستطيع DSC و DTA كشف الانصهار والتبلور والانتقال الزجاجي (T_g) التي لا يتغير فيها الوزن!',
+              en: 'Lab Application: While TGA only detects transitions involving mass change (decomposition, dehydration), DSC and DTA detect melting, crystallization, and glass transitions (T_g) where mass remains constant!'
+            },
+            examTips: {
+              ar: '• اربط كل تقنية بالخاصية المقاسة: TGA ← الكتلة (Mass) | DTA ← درجة الحرارة (ΔT) | DSC ← التدفق الحراري/الطاقة (Heat flow) | TMA ← الأبعاد (Dimensions).\n• أنواع DSC: التقليدية (Conventional)، المسح السريع (Fast scan)، المعدَّلة (MTDSC للانتقال الزجاجي)، وعالية الضغط (HPDSC للأكسدة).',
+              en: '• Match property to technique: TGA → Mass | DTA → ΔT | DSC → Heat Flow/Energy | TMA → Dimensions.\n• DSC Variants: Conventional, Fast scan, MTDSC (amorphous glass transitions), HPDSC (oxidation/stability).'
+            },
+            diagramId: 'svg-thermal'
+          }
+        ]
+      },
+      {
+        id: 'colloids',
+        icon: '🧬',
+        color: 'purple',
+        name: { ar: 'الغرويات', en: 'Colloid Chemistry' },
+        sourceBadge: { ar: 'المصدر: مقرر الغرويات وقاعدة الصنف (4022146-1 | Lec 1–5)', en: 'Source: Colloid Chemistry & Phase Rule (4022146-1 | Lec 1–5)' },
+        lessons: [
+          {
+            id: 'col-1',
+            level: { ar: 'المستوى الأساسي → المتوسط', en: 'Basic → Intermediate' },
+            title: { ar: 'تصنيف الغرويات، المستحلبات، والخواص الضوئية والحركية', en: 'Classification of Colloids, Emulsions, Optical & Kinetic Properties' },
+            objectives: {
+              ar: ['التمييز بين المحلول الحقيقي والغروي والمعلق بقطر الجسيمات بالأنغستروم (Å).', 'تصنيف الأنظمة الغروية الثمانية والمستحلبات (O/W و W/O) والفرق بين Lyophilic و Lyophobic.', 'شرح شروط تأثير تندال (Tyndall Effect) والحركة البراونية (Brownian Movement).'],
+              en: ['Distinguish true solutions, colloids, and suspensions by particle diameter in Ångströms (Å).', 'Classify the 8 colloidal systems, emulsions (O/W, W/O), and lyophilic vs. lyophobic sols.', 'Explain Tyndall effect conditions, electron microscopy, and Brownian movement.']
+            },
+            definitions: [
+              {
+                term: 'Dispersed Phase & Dispersion Medium | الطور المشتت ووسط التشتت',
+                ar: 'الطور المشتت هو المادة الموزعة كجسيمات غروية (قطرها بين 10 Å و 2000 Å)، ووسط التشتت هو الطور المستمر الذي تنتشر فيه الجسيمات.',
+                en: 'Dispersed phase is the substance distributed as colloidal particles (diameter 10 Å to 2000 Å); dispersion medium is the continuous phase in which they are dispersed.'
+              },
+              {
+                term: 'Emulsion & Emulsifier | المستحلب والعامل المستحلب',
+                ar: 'المستحلب تشتت لقطرات سائل دقيق في سائل آخر غير ممتزج معه (O/W مثل الحليب، W/O مثل زيوت التشحيم)، وهو غير مستقر ثيرموديناميكياً ويحتاج لعامل مستحلب يخفض التوتر السطحي.',
+                en: 'A dispersion of finely divided liquid droplets in another immiscible liquid (O/W like milk; W/O like lubricating oil). Thermodynamically unstable; requires an emulsifier to lower surface tension.'
+              },
+              {
+                term: 'Tyndall Effect & Brownian Movement | تأثير تندال والحركة البراونية',
+                ar: 'تأثير تندال: تشتيت الضوء بواسطة جسيمات الصول (يحدث بشرطين: قطر الجسيم أصغر من طول موجة الضوء، واختلاف كبير في معامل الانكسار). الحركة البراونية: حركة متعرجة سريعة ومستمرة لا تظهر في المحاليل الحقيقية ولا المعلقات.',
+                en: 'Tyndall effect: light scattering by sol particles (requires particle diameter < light wavelength & large refractive index difference). Brownian movement: continuous rapid zig-zag motion absent in true solutions and suspensions.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'المحلول الحقيقي (1–10 Å): جزيئات أو أيونات مفردة. الغروي (10–2000 Å): حالة وسطية. المعلق (> 2000 Å): تجمعات لملايين الجزيئات.',
+                'الصول المحب للمذيب (Lyophilic مثل النشا والجيلاتين): يرتبط بالماء بروابط هيدروجينية، له غلاف إذابة (Solvation)، لزوجته عالية، عكسي (Reversible)، ولا يترسب إلا بتركيز عالٍ من الإلكتروليتات.',
+                'الصول النافر للمذيب (Lyophobic مثل الذهب و Fe(OH)₃): لا ينجذب للمذيب، يحتاج طرق تحضير خاصة، غير عكسي (Irreversible)، لزوجته مقاربة للوسط، ويترسب حتى بتركيز منخفض من الإلكتروليتات.',
+                'تزداد شدة الحركة البراونية كلما صغر حجم الجسيمات وقلّت لزوجة وسط التشتت.'
+              ],
+              en: [
+                'True solution (1–10 Å): single molecules/ions. Colloidal (10–2000 Å): intermediate. Suspension (> 2000 Å): aggregates of millions of molecules.',
+                'Lyophilic sols (starch, gum, gelatin): H-bonding with water, solvated, viscous, reversible, precipitated only by high electrolyte concentration.',
+                'Lyophobic sols (Au, Fe(OH)₃): no affinity for medium, require special preparation, irreversible, viscosity similar to medium, precipitated by low electrolyte concentration.',
+                'Brownian motion becomes more vigorous as particle size decreases and medium viscosity decreases.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'أقطار الجسيمات في المقرر (بالأنغستروم Å)', en: 'Particle Diameters (Course Spec in Å)' }, html: `<span class="eq">True: 1–10 Å &nbsp;|&nbsp; Colloid: 10–2000 Å &nbsp;|&nbsp; Susp: &gt; 2000 Å</span>` }
+            ],
+            labExample: {
+              ar: 'أمثلة الأنظمة الغروية الثمانية: Foam (غاز/سائل: كريمة مخفوقة)، Solid foam (غاز/صلب: حجر الخفاف)، Aerosol (سائل/غاز: ضباب وسحب)، Emulsion (سائل/سائل: حليب)، Solid emulsion/gel (سائل/صلب: زبدة وجبن)، Smoke (صلب/غاز: دخان وغبار)، Sol (صلب/سائل: دهانات وحبر وذهب غروي)، Solid sol (صلب/صلب: الزجاج الياقوتي والسبائك).',
+              en: '8 Colloidal Systems: Foam (gas/liq: whipped cream), Solid foam (gas/solid: pumice), Aerosol (liq/gas: mist/clouds), Emulsion (liq/liq: milk), Gel (liq/solid: butter/cheese), Smoke (solid/gas: dust/soot), Sol (solid/liq: paint/ink/gold sol), Solid sol (solid/solid: ruby glass/alloys).'
+            },
+            examTips: {
+              ar: '• المجهر الإلكتروني (Electron microscopy) يُستخدم لتحديد حجم وشكل جسيمات الصول (وليس تأثير تندال).\n• المحاليل الحقيقية والمعلقات لا تُظهر حركة براونية.\n• الحركة البراونية ناتجة عن تصادمات عشوائية غير منظمة (Chaotic/Random) وليست منظمة.',
+              en: '• Electron microscopy is used to identify the size and shape of sol particles (Tyndall effect is NOT used for electron microscopy).\n• True solutions and suspensions do NOT exhibit Brownian movement.\n• Brownian motion is random/chaotic, NOT organized.'
+            },
+            diagramId: 'svg-colloids'
+          },
+          {
+            id: 'col-2',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'الخواص الكهربائية، التحضير (التشتيت والتجميع)، التنقية والاستقرار', en: 'Electrical Properties, Preparation (Dispersion & Aggregation), Purification & Stability' },
+            objectives: {
+              ar: ['فهم الطبقة المزدوجة لهلمهولتز وجهد زيتا (Zeta Potential) والرحلان الكهربائي وطرق التخثر الأربع.', 'التمييز بين طرق التحضير بالتشتيت (Dispersion) وطرق التجميع (Aggregation) ومعادلاتها.', 'المقارنة بين طرق تنقية الصول الثلاث (Dialysis, Electrodialysis, Ultrafiltration) ومصادر الشحنة.'],
+              en: ['Explain Helmholtz double layer, zeta potential, electrophoresis, and the 4 coagulation methods.', 'Distinguish Dispersion (top-down) vs. Aggregation (bottom-up) preparation methods and reactions.', 'Compare the 3 purification methods (Dialysis, Electrodialysis, Ultrafiltration) and origins of charge.']
+            },
+            definitions: [
+              {
+                term: 'Helmholtz Double Layer & Zeta Potential | الطبقة المزدوجة وجهد زيتا',
+                ar: 'تتكون من طبقة مدمجة ثابتة (Compact/Fixed layer) وطبقة منتشرة متحركة (Diffuse/Moveable layer) من الأيونات المقابلة؛ جهد زيتا هو فرق الجهد بين الطبقة المدمجة وباقي المحلول عبر الطبقة المنتشرة.',
+                en: 'Consists of a firmly fixed Compact layer and a moveable Diffuse layer of counterions; Zeta potential is the potential difference between the compact layer and the bulk solution across the diffuse layer.'
+              },
+              {
+                term: 'Hardy–Schulze Rule | قاعدة هاردي–شولتز للتخثر',
+                ar: 'تزداد القدرة الترسيبية للأيون المخالف في الشحنة بزيادة تكافؤه (مثال لصول Fe(OH)₃ الموجب: تركيز التخثر Cl⁻ = 9.3، SO₄²⁻ = 0.20، [Fe(CN)₆]³⁻ = 0.096 mmol/L).',
+                en: 'The precipitating power of an oppositely charged ion increases sharply with its valency (for positive Fe(OH)₃ sol: Cl⁻ 9.3 > SO₄²⁻ 0.20 > [Fe(CN)₆]³⁻ 0.096 mmol/L).'
+              },
+              {
+                term: 'Dialysis, Electrodialysis & Ultrafiltration | طرق تنقية الصول',
+                ar: 'الغسيل الكلوي (Dialysis): إزالة الأيونات عبر غشاء منفذ (مثل الكلى الصناعية). الغسيل الكهربائي (Electrodialysis): يُسرّع بمجال كهربائي ولا يصلح لغير الإلكتروليتات مثل السكر واليوريا. الترشيح الفائق (Ultrafiltration): ورق ترشيح مشبع بالكولوديون أو السيلوفان تحت ضغط غازي.',
+                en: 'Dialysis removes ions via a permeable membrane (artificial kidneys). Electrodialysis accelerates ion removal via an electric field (NOT for nonelectrolytes like sugar/urea). Ultrafiltration uses collodion/cellophane-impregnated paper under gas pressure.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'طرق التشتيت (Dispersion – تكسير الكبير لصغير): (1) الطحن الميكانيكي بـ Colloid mill (أحبار الطباعة)، (2) قوس بريدج (Bredig\'s Arc) لتحضير صول الفلزات Au, Ag, Pt بجهد عالٍ وحمام ثلجي، (3) الببتزة (Peptization) بتحويل راسب حديث إلى صول بعامل ببتزة (مثل Fe(OH)₃ + FeCl₃).',
+                'طرق التجميع (Aggregation – بناء من أيونات/جزيئات): (1) التحلل المزدوج (As₂O₃ + 3H₂S → As₂S₃ sol)، (2) الاختزال للفلزات النبيلة بعوامل مختزلة عضوية مثل حمض التانيك (AgNO₃ + Tannic acid → Ag sol)، (3) الأكسدة للكبريت والسيلينيوم (SO₂ + H₂S → S sol)، (4) التميؤ لهيدروكسيدات Fe, Cr, Al (FeCl₃ + H₂O → Fe(OH)₃ sol)، (5) تغيير المذيب (كبريت في إيثانول + فائض ماء — بدون تفاعل كيميائي).',
+                'طرق التخثر الأربع: إضافة إلكتروليتات، الرحلان الكهربائي، خلط صولين متضادين (Fe(OH)₃⁺ + As₂S₃⁻)، والغليان.',
+                'مصدر الشحنة: (أ) الامتزاز الانتقائي للأيونات المشتركة الفائضة (AgCl مع Ag⁺ موجب ومع Cl⁻ سالب)، (ب) تأين المجموعات السطحية (الصابون C₁₇H₃₅COO⁻ سالب؛ البروتين موجب عند pH منخفض، متعادل عند نقطة التعادل الكهربائي Isoelectric point، وسالب عند pH مرتفع).'
+              ],
+              en: [
+                'Dispersion Methods (top-down): (1) Mechanical dispersion via colloid mill (printing inks), (2) Bredig\'s Arc for metal hydrosols (Ag, Au, Pt) using high voltage & ice-bath + trace alkali, (3) Peptization (freshly precipitated Fe(OH)₃ + FeCl₃ peptizing agent).',
+                'Aggregation Methods (bottom-up): (1) Double decomposition (As₂O₃ + 3H₂S → As₂S₃ sol), (2) Reduction for noble metals using organic reducing agents (AgNO₃ + Tannic acid → Ag sol), (3) Oxidation for S/Se sols (SO₂ + H₂S → S sol), (4) Hydrolysis for Fe/Cr/Al hydroxides (FeCl₃ + H₂O → Fe(OH)₃ sol), (5) Change of solvent (S in ethanol added to excess water — NO chemical reaction).',
+                '4 Coagulation Ways: Electrolytes, Electrophoresis, Mixing oppositely charged sols (Fe(OH)₃⁺ + As₂S₃⁻), Boiling.',
+                'Origin of Charge: (a) Selective common-ion adsorption (excess Ag⁺ vs. Cl⁻ on AgCl), (b) Surface group ionization (stearate micelles negative; proteins positive at low pH, neutral at isoelectric point, negative at high pH).'
+              ]
+            },
+            equations: [
+              { label: { ar: 'التحلل المزدوج والتميؤ (Aggregation)', en: 'Double Decomposition & Hydrolysis' }, html: `<span class="eq">As<sub>2</sub>O<sub>3</sub> + 3H<sub>2</sub>S → As<sub>2</sub>S<sub>3</sub>(sol) + 3H<sub>2</sub>O &nbsp;|&nbsp; FeCl<sub>3</sub> + 3H<sub>2</sub>O → Fe(OH)<sub>3</sub>(sol) + 3HCl</span>` },
+              { label: { ar: 'الأكسدة والاختزال (Aggregation)', en: 'Oxidation & Reduction' }, html: `<span class="eq">SO<sub>2</sub> + 2H<sub>2</sub>S → 3S(sol) + 2H<sub>2</sub>O &nbsp;|&nbsp; AgNO<sub>3</sub> + Tannic acid → Ag(sol)</span>` }
+            ],
+            labExample: {
+              ar: 'تطبيقات الرحلان الكهربائي (Electrophoresis) في المقرر: (1) إزالة الدخان من غازات المداخن، (2) إزالة الشوائب المعلقة، (3) الطلاء الكهربائي للمطاط من اللاتكس، (4) طلاء أجزاء السيارات المعدنية بالأصباغ الغروية.',
+              en: 'Electrophoresis Applications: (1) Removal of smoke from chimney gases, (2) Removal of suspended impurities, (3) Electro-plating rubber from latex, (4) Painting metal car parts with colloidal pigments.'
+            },
+            examTips: {
+              ar: '• في الاختزال (Reduction) العوامل المختزلة غالباً عضوية (Organic مثل Tannic acid) وليست غير عضوية!\n• التحلل المزدوج (Double decomposition) لتحضير الأملاح غير العضوية غير الذائبة (Inorganic insoluble salts).\n• طريقة تغيير المذيب (Change of solvent) لا تتضمن تفاعلاً كيميائياً.\n• الصول المحب للمذيب (Lyophilic) أكثر ثباتاً لسببين: الشحنة + غلاف المذيب المرتبط بالسطح.',
+              en: '• In Reduction, reducing agents are usually ORGANIC compounds (NOT inorganic!).\n• Double decomposition prepares INORGANIC INSOLUBLE salts (not organic soluble!).\n• Change of solvent does NOT involve a chemical reaction.\n• Lyophilic sols are more stable for TWO reasons: surface charge + bound solvent layer.'
+            },
+            diagramId: 'svg-colloids'
+          }
+        ]
+      },
+      {
+        id: 'classrule',
+        icon: '⚖️',
+        color: 'amber',
+        name: { ar: 'قاعدة الصنف (Phase Rule)', en: 'Phase Rule (قاعدة الصنف)' },
+        sourceBadge: { ar: 'المصدر: مقرر الغرويات وقاعدة الصنف (4022146-1 | Lec 6–9)', en: 'Source: Colloid Chemistry & Phase Rule (4022146-1 | Lec 6–9)' },
+        isMissingSource: false,
+        lessons: [
+          {
+            id: 'cr-1',
+            level: { ar: 'المستوى الأساسي → المتوسط', en: 'Basic → Intermediate' },
+            title: { ar: 'أساسيات قاعدة الصنف لجيبس (Phase, Component, Degree of Freedom)', en: 'Gibbs Phase Rule Fundamentals (P, C, F)' },
+            objectives: {
+              ar: ['تعريف الطور (Phase, P) والمكون (Component, C) ودرجة الحرية (Degree of Freedom, F).', 'حساب عدد المكونات للأنظمة غير المتفاعلة والمتفاعلة (C = S − R).', 'تطبيق قاعدة الصنف لجيبس (F = C − P + 2) والقاعدة المختزلة (F = C − P + 1).'],
+              en: ['Define Phase (P), Component (C), and Degree of Freedom (F).', 'Calculate components for non-reactive and reactive systems (C = S − R).', 'Apply Gibbs Phase Rule (F = C − P + 2) and Reduced Phase Rule (F = C − P + 1).']
+            },
+            definitions: [
+              {
+                term: 'Phase (P) | الطور (الصنف)',
+                ar: 'حالة من المادة متجانسة تماماً في التركيب الكيميائي والحالة الفيزيائية (نظام أحادي الطور = متجانس مثل خليط الغازات أو الإيثانول في الماء أو سبيكة البرونز؛ نظام متعدد الأطوار = غير متجانس مثل الثلج في الماء أو الكلوروفورم والماء P=2).',
+                en: 'A state of matter uniform throughout in both chemical composition and physical state (1 phase = homogeneous e.g. gas mixtures, ethanol+water, bronze/brass; ≥2 phases = heterogeneous e.g. ice+water, chloroform+water).'
+              },
+              {
+                term: 'Component (C) | المكون',
+                ar: 'الحد الأدنى من الأنواع المستقلة اللازمة لتعريف تركيب جميع الأطوار في النظام: للأنظمة غير المتفاعلة C = S، وللأنظمة المتفاعلة C = S − R (حيث R عدد علاقات الاتزان وتوازن الشحنة).',
+                en: 'The minimum number of independent species needed to define the composition of all phases: C = S for non-reactive systems, and C = S − R for reactive systems (R = equilibrium & charge-balance relations).'
+              },
+              {
+                term: 'Degree of Freedom (F) | درجة الحرية',
+                ar: 'عدد المتغيرات المستقلة (مثل الحرارة T والضغط P) اللازمة لتحديد النظام تماماً: ثنائي التغير Bivariant (F=2)، أحادي التغير Univariant (F=1)، عديم التغير Invariant (F=0).',
+                en: 'The number of independent variables (e.g., T, P) required to completely define the system: Bivariant (F=2), Univariant (F=1), Invariant (F=0).'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'مثال 1 — محلول مائي من NaCl: الأنواع (S=3: Na⁺, Cl⁻, H₂O)، العلاقات (R=1: [Na⁺]=[Cl⁻] توازن الشحنة) ⇐ C = 3 − 1 = 2، والطور P = 1.',
+                'مثال 2 — محلول مشبع من AgCl: الأنواع (S=5: Ag⁺, Cl⁻, AgCl(s), H₂O(l), H₂O(g))، العلاقات (R=3: توازن شحنة، اتزان بخار الماء، حاصل الإذابة) ⇐ C = 5 − 3 = 2، والأطوار P = 3 (s, l, g).',
+                'عند اعتبار T و P متغيرين مستقلين نستخدم قاعدة الصنف لجيبس: F = C − P + 2.',
+                'للأنظمة المكثفة (صلب/سائل بدون طور غازي حيث لا يؤثر الضغط) نستخدم قاعدة الصنف المختزلة: F = C − P + 1.'
+              ],
+              en: [
+                'Example 1 — Aqueous NaCl(aq): Species S=3 (Na⁺, Cl⁻, H₂O), Relations R=1 (charge neutrality [Na⁺]=[Cl⁻]) → C = 3 − 1 = 2, P = 1.',
+                'Example 2 — Saturated AgCl(aq): Species S=5 (Ag⁺, Cl⁻, AgCl(s), H₂O(l), H₂O(g)), Relations R=3 (charge neutrality, water vapor equilibrium, Ksp) → C = 5 − 3 = 2, P = 3.',
+                'When both T and P vary independently, use Gibbs Phase Rule: F = C − P + 2.',
+                'For condensed (solid–liquid) systems where pressure is fixed/negligible, use the Reduced Phase Rule: F = C − P + 1.'
+              ]
+            },
+            equations: [
+              { label: { ar: 'قاعدة الصنف لجيبس (Gibbs Phase Rule)', en: 'Gibbs Phase Rule' }, html: `<span class="eq">F = C − P + 2</span>` },
+              { label: { ar: 'قاعدة الصنف المختزلة وعدد المكونات', en: 'Reduced Phase Rule & Components' }, html: `<span class="eq">F = C − P + 1 &nbsp;|&nbsp; C = S − R</span>` }
+            ],
+            labExample: {
+              ar: 'أمثلة حساب F في المقرر: غاز نقي (F = 1−1+2 = 2)، خليط غازين (F = 2−1+2 = 3)، ماء وبخار ماء (F = 1−2+2 = 1)، محلول NaCl مشبع مع صلب وبخار (F = 2−3+2 = 1)، نظام ثلج–ماء–بخار عند النقطة الثلاثية (F = 1−3+2 = 0).',
+              en: 'Course F Calculations: Pure gas (F=2), mixture of 2 gases (F=3), water–vapor (F=1), saturated NaCl(s)+soln+vapor (F=2−3+2=1), ice–water–vapor triple point (F=1−3+2=0).'
+            },
+            examTips: {
+              ar: '• أي خليط من الغازات (مثل N₂, H₂, O₂) يُعد طوراً واحداً دائماً (P = 1) لأن الغازات تمتزج تماماً.\n• السبيكة الممتزجة (برونز Cu/Sn أو نحاس أصفر Cu/Zn) لها طور واحد (P = 1).\n• الأشكال التآصلية (Allotropes مثل الكبريت المعيني S_α وأحادي الميل S_β) تُحسب كأطوار منفصلة (Polymorphism).',
+              en: '• Any mixture of gases (e.g., N₂, H₂, O₂) is ALWAYS 1 phase (P = 1).\n• Miscible alloys (bronze, brass) form 1 phase (P = 1).\n• Allotropic/polymorphic forms (orthorhombic S_α & monoclinic S_β) count as separate phases.'
+            },
+            diagramId: null
+          },
+          {
+            id: 'cr-2',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'الاتزان الفيزيائي: معادلة كلابيرون ومعادلة كلاوزيوس–كلابيرون', en: 'Physical Equilibria: Clapeyron & Clausius–Clapeyron Equations' },
+            objectives: {
+              ar: ['فهم الجهد الكيميائي (μ = G_m) كعامل محرك لتغير الطور.', 'تطبيق معادلة كلابيرون لحساب ميل حدود الأطوار وتفسير الميل السالب لانصهار الجليد.', 'تطبيق معادلة كلاوزيوس–كلابيرون لحساب حرارة التبخر أو التنبؤ بنقطة الغليان عند ضغط جديد.'],
+              en: ['Understand chemical potential (μ = G_m) governing phase transitions.', 'Apply the Clapeyron equation to phase boundary slopes and explain water\'s negative fusion slope.', 'Apply the Clausius–Clapeyron equation for vaporization enthalpy and boiling point shifts.']
+            },
+            definitions: [
+              {
+                term: 'Chemical Potential (μ = G_m) | الجهد الكيميائي',
+                ar: 'الطاقة الحرة المولارية؛ تنتقل المادة دائماً من الطور ذي الجهد الكيميائي الأعلى إلى الأقل، وعند الاتزان يتساوى الجهد الكيميائي في الطورين (μ_L = μ_G).',
+                en: 'Molar Gibbs free energy; a component moves from higher to lower chemical potential. At equilibrium, μ is identical across coexisting phases (e.g., μ_S = μ_L).'
+              },
+              {
+                term: 'Clapeyron Equation | معادلة كلابيرون',
+                ar: 'تصف ميل أي منحنى حدّي بين طورين (dP/dT = ΔH_m / T·ΔV_m)؛ تكون موجبة لمعظم المواد (V_solid < V_liquid) وسالبة للماء (لأن الحجم المولاري للثلج أكبر من الماء السائل).',
+                en: 'Gives the slope of any phase boundary (dP/dT = ΔH_m / T·ΔV_m); positive for most substances (V_s < V_l) and negative for water (V_ice > V_water).'
+              },
+              {
+                term: 'Clausius–Clapeyron Equation | معادلة كلاوزيوس–كلابيرون',
+                ar: 'صيغة متكاملة لمعادلة كلابيرون لمنحنى التبخر بافتراض أن البخار غاز مثالي وإهمال حجم السائل مقارنة بالغاز؛ تُستخدم لحساب ΔH_vap وتغير درجة الغليان مع الضغط.',
+                en: 'Integrated form for vaporization assuming ideal vapor and negligible liquid volume (V_g >> V_l); used to determine ΔH_vap and predict boiling points at different pressures.'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'نبدأ من معادلة الطاقة الحرة الأساسية: dG_m = V_m dP − S_m dT ومساواة dG_m للطورين α و β عند الاتزان.',
+                'بإعادة الترتيب وتعويض ΔS = ΔH/T نحصل على معادلة كلابيرون: dP/dT = ΔH_m / (T·ΔV_m).',
+                'لمنحنى التبخر: نعتبر ΔV_m ≈ V_{m,gas} = RT/P ثم نكامل المعادلة لنحصل على معادلة كلاوزيوس–كلابيرون.',
+                'زيادة الضغط ترفع درجة غليان الماء (عند 1 bar: 100°C، عند 2 bar: 121°C، عند 5 bar: 150°C).'
+              ],
+              en: [
+                'Start from dG_m = V_m dP − S_m dT and equate dG_{m,α} = dG_{m,β} at phase equilibrium.',
+                'Rearranging and substituting ΔS = ΔH/T yields Clapeyron\'s equation: dP/dT = ΔH_m / (T·ΔV_m).',
+                'For vaporization, approximate ΔV_m ≈ V_{m,gas} = RT/P and integrate to obtain Clausius–Clapeyron.',
+                'Increasing pressure elevates water\'s boiling point (1 bar: 100°C; 2 bar: 121°C; 5 bar: 150°C).'
+              ]
+            },
+            equations: [
+              { label: { ar: 'معادلة كلابيرون والحجم المولاري', en: 'Clapeyron Eq. & Molar Volume' }, html: `<span class="eq"><span class="frac"><span>dP</span><span>dT</span></span> = <span class="frac"><span>ΔS<sub>m</sub></span><span>ΔV<sub>m</sub></span></span> = <span class="frac"><span>ΔH<sub>m</sub></span><span>T · ΔV<sub>m</sub></span></span> &nbsp;|&nbsp; V<sub>m</sub> = <span class="frac"><span>M</span><span>ρ</span></span></span>` },
+              { label: { ar: 'معادلة كلاوزيوس–كلابيرون للتبخر', en: 'Clausius–Clapeyron Equation' }, html: `<span class="eq">ln(<span class="frac"><span>P<sub>2</sub></span><span>P<sub>1</sub></span></span>) = <span class="frac"><span>ΔH<sub>m</sub></span><span>R</span></span> ( <span class="frac"><span>1</span><span>T<sub>1</sub></span></span> − <span class="frac"><span>1</span><span>T<sub>2</sub></span></span> )</span>` }
+            ],
+            labExample: {
+              ar: 'سؤال المحاضرة: لماذا يكون ميل منحنى انصهار الجليد سالباً عند نقطة الانصهار الطبيعية (ΔH°_fus = 6010 J/mol)؟ لأن ΔH_fus موجبة بينما ΔV_m = V_liquid − V_solid سالبة (كثافة الجليد أقل وحجمه المولاري أكبر)، فينخفض انصهار الجليد بزيادة الضغط.',
+              en: 'Lecture Exercise: Why is the solid/liquid slope negative for water (ΔH°_fus = 6010 J/mol)? Because ΔH_fus > 0 while ΔV_m = V_l − V_s < 0 (ice has larger molar volume), so melting point decreases with increasing pressure.'
+            },
+            examTips: {
+              ar: '• في كلاوزيوس–كلابيرون يجب تحويل درجات الحرارة دائماً إلى كلفن (K = °C + 273.15) واستخدام R = 8.314 J/(mol·K) إذا كانت ΔH بالجول.\n• معادلة كلابيرون صالحة لجميع التحولات (انصهار، تبخر، تسامٍ)، بينما كلاوزيوس–كلابيرون للتحولات التي تشمل طوراً غازياً.',
+              en: '• Always convert T to Kelvin in Clausius–Clapeyron and match units of ΔH and R (8.314 J/mol·K).\n• Clapeyron applies to ANY phase boundary; Clausius–Clapeyron applies to liquid–gas or solid–gas transitions.'
+            },
+            diagramId: null
+          },
+          {
+            id: 'cr-3',
+            level: { ar: 'المستوى المتوسط → المتقدم', en: 'Intermediate → Advanced' },
+            title: { ar: 'مخططات الأطوار: نظام الماء، نظام CO₂، ونظام الفضة–الرصاص (Ag–Pb)', en: 'Phase Diagrams: Water System, CO₂ System & Silver–Lead (Ag–Pb) System' },
+            objectives: {
+              ar: ['تحليل مخطط الطور للماء (المناطق، المنحنيات OA/OB/OC، المنحنى شبه المستقر OA\'، والنقطة الثلاثية والحرجة).', 'تفسير مخطط CO₂ وسبب عدم وجود سائل CO₂ عند 1 atm وكيفية صناعة الثلج الجاف.', 'تحليل نظام المكونين المكثف (Ag–Pb) والنقطة الإيوتكتيكية (Eutectic Point C).'],
+              en: ['Analyze the Water PT diagram (areas, curves OA/OB/OC, metastable OA\', triple & critical points).', 'Explain the CO₂ diagram, why liquid CO₂ cannot exist at 1 atm, and dry ice formation.', 'Analyze the two-component condensed Ag–Pb system and its Eutectic Point C.']
+            },
+            definitions: [
+              {
+                term: 'Metastable Equilibrium (OA\') | الاتزان شبه المستقر (التبريد الفائق)',
+                ar: 'تبريد الماء السائل دون نقطة التجمد دون تكون بلورات (Supercooled water)؛ يكون الضغط البخاري للطور شبه المستقر دائماً أعلى من الطور المستقر عند نفس درجة الحرارة.',
+                en: 'Cooling liquid below its freezing point without crystal separation (supercooled liquid). The vapor pressure of a metastable phase is ALWAYS higher than that of the stable phase at the same temperature.'
+              },
+              {
+                term: 'Triple Point & Critical Point | النقطة الثلاثية والنقطة الحرجة',
+                ar: 'النقطة الثلاثية للماء (O): تتعايش الأطوار الثلاثة (F=0) عند 0.0076°C و 4.58 mmHg. النقطة الحرجة للماء (A): عند 374°C و 218 atm حيث يصبح السائل والبخار غير متمايزين (طور واحد).',
+                en: 'Water Triple Point (O): all 3 phases coexist (F=0) at 0.0076°C & 4.58 mmHg. Critical Point (A): 374°C & 218 atm where liquid and vapor become indistinguishable (1 phase).'
+              },
+              {
+                term: 'Eutectic Point (Ag–Pb System) | النقطة الإيوتكتيكية في نظام الفضة–الرصاص',
+                ar: 'أدنى درجة انصهار ممكنة للخليط عند النقطة C (303°C وتركيب 97.5% Pb و 2.5% Ag) حيث تتعايش 3 أطوار (Ag صلب + Pb صلب + مصهور) ويكون النظام عديم التغير (F = 2 − 3 + 1 = 0).',
+                en: 'Lowest melting point of the Ag–Pb mixture at point C (303°C; 97.5% Pb, 2.5% Ag) where solid Ag, solid Pb, and molten solution coexist (invariant: F = 2 − 3 + 1 = 0).'
+              }
+            ],
+            mechanism: {
+              ar: [
+                'نظام الماء (C=1): المناطق AOC/AOB/BOC (F=2)، المنحنيات OA (تبخر) و OB (تسامي) و OC (انصهار مائل لليسار) (F=1)، النقطة الثلاثية O (F=0).',
+                'نظام CO₂ (C=1): ميل حد الانصهار موجب (ترتفع نقطة الانصهار بزيادة الضغط). النقطة الثلاثية عند 5.11 atm (0.51 MPa) و −56.6°C، لذا لا يوجد سائل CO₂ عند 1 atm بل يتسامى الثلج الجاف مباشرة عند −78.8°C. النقطة الحرجة: 7.38 MPa و 31°C.',
+                'صناعة الثلج الجاف (Dry Ice): عند تمدد غاز/سائل CO₂ المضغوط إلى ضغط 1 atm يبرد بتأثير جول–تومسون (Joule–Thomson effect) ويتكثف كصلب شبيه بالثلج.',
+                'نظام Ag–Pb (C=2 مكثف، بدون بخار): نقطة تجمد Ag النقي A = 961°C، ونقطة تجمد Pb النقي B = 327°C. إضافة Pb تخفض تجمد Ag على المنحنى AC (F=1)، وإضافة Ag تخفض تجمد Pb على المنحنى BC (F=1) حتى يلتقيا عند النقطة الإيوتكتيكية C (303°C, F=0).'
+              ],
+              en: [
+                'Water System (C=1): Areas (F=2, bivariant); Curves OA (vaporization), OB (sublimation), OC (fusion sloping LEFT) (F=1, univariant); Triple point O (F=0, invariant).',
+                'CO₂ System (C=1): Solid–liquid slope is POSITIVE. Triple point is at 5.11 atm (0.51 MPa) & −56.6°C (above 1 atm), so liquid CO₂ cannot exist at 1 atm; dry ice sublimes at −78.8°C. Critical point: 7.38 MPa, 31°C.',
+                'Making Dry Ice: Compressed CO₂ escaping to 1 atm cools via the Joule–Thomson effect and condenses into snow-like solid.',
+                'Ag–Pb System (C=2, condensed): Pure Ag F.P. (A) = 961°C; pure Pb F.P. (B) = 327°C. Curves AC & BC (F=1) meet at Eutectic C (303°C, 97.5% Pb, 2.5% Ag, F=0). Above ACB is molten liquid (F=2); below 303°C is solid Ag + solid Pb (F=1).'
+              ]
+            },
+            equations: [
+              { label: { ar: 'درجة الحرية عند النقطة الثلاثية للماء (O)', en: 'Water Triple Point (Gibbs)' }, html: `<span class="eq">F = 1 − 3 + 2 = 0 &nbsp; (0.0076 °C, 4.58 mmHg)</span>` },
+              { label: { ar: 'درجة الحرية عند النقطة الإيوتكتيكية لـ Ag–Pb (C)', en: 'Ag–Pb Eutectic Point (Reduced)' }, html: `<span class="eq">F = 2 − 3 + 1 = 0 &nbsp; (303 °C, 97.5% Pb / 2.5% Ag)</span>` }
+            ],
+            labExample: {
+              ar: 'مقارنة امتحانية متكررة: لماذا يحتاج تسييل CO₂ ضغطاً أعلى من 5.11 atm؟ بسبب ضعف القوى بين الجزيئية بين جزيئات CO₂ غير القطبية، مما يجعل نقطته الثلاثية أعلى من الضغط الجوي العادي.',
+              en: 'Frequent Exam Question: Why does liquefying CO₂ require pressure above 5.11 atm? Due to weak intermolecular forces between nonpolar CO₂ molecules, placing its triple point above 1 atm.'
+            },
+            examTips: {
+              ar: '• احفظ أرقام الماء: ثلاثية (0.0076°C, 4.58 mmHg)، حرجة (374°C, 218 atm)، ومنحنى OC مائل لليسار (الضغط يخفض الانصهار).\n• احفظ أرقام Ag–Pb: A = 961°C (Ag)، B = 327°C (Pb)، الإيوتكتيكية C = 303°C (97.5% Pb, 2.5% Ag).\n• في نظام Ag–Pb نستخدم القاعدة المختزلة F = C − P + 1 لأن الطور البخاري غائب.',
+              en: '• Memorize Water: Triple (0.0076°C, 4.58 mmHg), Critical (374°C, 218 atm), OC slopes LEFT.\n• Memorize Ag–Pb: A = 961°C (Ag), B = 327°C (Pb), Eutectic C = 303°C (97.5% Pb, 2.5% Ag).\n• Ag–Pb uses the Reduced Phase Rule (F = C − P + 1) because the vapor phase is absent.'
+            },
+            diagramId: 'svg-phaserule'
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 3. REVIEW DATA (Concise Summaries, Confusing Terms, Common Mistakes)
+    // =========================================================================
+    const REVIEW_DATA = {
+      sep: {
+        summary: {
+          ar: 'تركز طرق الفصل على عزل المحلَّل (Analyte) عن المتداخلات عبر الاستخلاص بالمذيبات (يعتمد على الذوبانية و K و D والدفعات المتتالية و pH) أو الكروماتوغرافيا (توزيع بين طور ثابت ومتحرك، وتُقيَّم بـ k\' و N و H و α و R_s) وتشمل HPLC و IEC و TLC/PC و GC.',
+          en: 'Separation methods isolate analytes from interferents via Solvent Extraction (solubility, K/D, successive portions, pH) or Chromatography (partitioning/adsorption between SP and MP, evaluated via k\', N, H, α, R_s), encompassing HPLC, IEC, TLC/PC, and GC.'
+        },
+        comparisons: [
+          {
+            title: { ar: 'الطور العادي (NPLC) مقابل الطور المعكوس (RPLC)', en: 'Normal-Phase (NPLC) vs. Reversed-Phase (RPLC)' },
+            headers: { ar: ['المعيار', 'NPLC', 'RPLC'], en: ['Criterion', 'NPLC', 'RPLC'] },
+            rows: [
+              { ar: ['الطور الثابت (SP)', 'قطبي (سيليكا)', 'غير قطبي (عمود C18)'], en: ['Stationary Phase', 'Polar (Silica)', 'Non-polar (C18)'] },
+              { ar: ['الطور المتحرك (MP)', 'غير قطبي (هكسان)', 'قطبي (ماء / ميثانول / ACN)'], en: ['Mobile Phase', 'Non-polar (Hexane)', 'Polar (Water / MeOH / ACN)'] },
+              { ar: ['يخرج أولاً', 'المركبات غير القطبية', 'المركبات الأكثر قطبية'], en: ['Elutes First', 'Non-polar analytes', 'Most polar analytes'] }
+            ]
+          },
+          {
+            title: { ar: 'مقارنة كواشف الكروماتوغرافيا الغازية (GC Detectors)', en: 'GC Detectors Comparison' },
+            headers: { ar: ['الكاشف', 'الانتقائية', 'الإتلاف', 'ملاحظة الاختبار'], en: ['Detector', 'Selectivity', 'Destructive?', 'Exam Note'] },
+            rows: [
+              { ar: ['TCD', 'شامل (Universal)', 'غير متلف', 'حساسية أقل؛ حساس للتدفق؛ للتحضيري'], en: ['TCD', 'Universal', 'Non-destructive', 'Lower sensitivity; flow-sensitive'] },
+              { ar: ['FID', 'المركبات العضوية', 'متلف', '1000× أدق من TCD؛ لا يرى الماء أو الهواء'], en: ['FID', 'Organic compounds', 'Destructive', '1000× more sensitive; blind to H₂O/air'] },
+              { ar: ['ECD', 'الهالوجينات والنيترو', 'غير متلف غالباً', 'ممتاز للمبيدات المكلورة؛ لا يرى الهيدروكربونات'], en: ['ECD', 'Halogens / Nitro', 'Non-destructive', 'Ideal for chlorinated pesticides'] },
+              { ar: ['GC-MS', 'تشخيصي (m/z)', 'متلف', 'يحدد التركيب الجزيئي للمجهول'], en: ['GC-MS', 'Structural (m/z)', 'Destructive', 'Identifies unknown molecular structure'] }
+            ]
+          },
+          {
+            title: { ar: 'مقارنة الأعمدة المعبأة (Packed) مقابل الأعمدة الشعرية (Capillary) في GC', en: 'GC Packed vs. Capillary (Open-Tubular) Columns' },
+            headers: { ar: ['المعيار', 'Packed Column', 'Capillary Column (WCOT/SCOT)'], en: ['Criterion', 'Packed Column', 'Capillary Column (WCOT/SCOT)'] },
+            rows: [
+              { ar: ['الطول والقطر الداخلي', '1–10 m | قطر 0.2–0.6 cm', '15–100 m | قطر 0.1–0.53 mm (سيليكا منصهرة)'], en: ['Length & ID', '1–10 m | 0.2–0.6 cm ID', '15–100 m | 0.1–0.53 mm ID (fused silica)'] },
+              { ar: ['الكفاءة (الصفائح النظرية)', '~1000 صفيحة/متر', 'آلاف إلى مليون صفيحة (دقة أعلى وزمن أقصر)'], en: ['Efficiency (Plates)', '~1000 plates/m', 'Thousands to 10⁶ plates (higher resolution, faster)'] },
+              { ar: ['سعة العينة والتدفق', 'عالية (حتى 20 µL) | 25–150 mL/min', 'صغيرة (~10⁻³ mL، Split/Splitless) | 1–25 mL/min'], en: ['Sample Capacity & Flow', 'High (up to 20 µL) | 25–150 mL/min', 'Small (~10⁻³ mL, split/splitless) | 1–25 mL/min'] },
+              { ar: ['التكلفة والخبرة', 'أرخص وأسهل', 'أغلى وتحتاج خبرة أعلى'], en: ['Cost & Skill', 'Cheaper, easier', 'More expensive, needs experience'] }
+            ]
+          },
+          {
+            title: { ar: 'مقارنة آليات الفصل الخمس في الكروماتوغرافيا السائلة (5 LC Types)', en: 'The 5 Liquid Chromatography Mechanisms' },
+            headers: { ar: ['النوع', 'الطور الثابت (SP)', 'أساس الفصل'], en: ['Type', 'Stationary Phase', 'Basis of Separation'] },
+            rows: [
+              { ar: ['الامتزاز (Adsorption)', 'صلب (سيليكا، ألومينا، فحم)', 'الامتزاز على السطح (MW < 5000، أيزومرات)'], en: ['Adsorption (LSC)', 'Solid (Silica, Alumina, Charcoal)', 'Surface adsorption (MW < 5000, isomers)'] },
+              { ar: ['التجزئة (Partition)', 'سائل مغلف أو مرتبط كيميائياً', 'التوزع بالذوبانية (NPLC قطبي / RPLC غير قطبي)'], en: ['Partition (LLC)', 'Coated/bonded liquid film', 'Solubility partitioning (NPLC vs. RPLC)'] },
+              { ar: ['التبادل الأيوني (IEC)', 'راتنج مشحون (−SO₃⁻ أو −N(CH₃)₃⁺)', 'التجاذب الكهروستاتيكي (الشحنة والتكافؤ)'], en: ['Ion-Exchange (IEC)', 'Charged resin (−SO₃⁻ or −N(CH₃)₃⁺)', 'Electrostatic attraction (charge & valency)'] },
+              { ar: ['الاستبعاد الحجمي (SEC)', 'هلام مسامي (Molecular sieve)', 'الحجم الجزيئي (الكبيرة تخرج أولاً)'], en: ['Size-Exclusion (SEC)', 'Porous gel / molecular sieve', 'Molecular size (large elute FIRST)'] },
+              { ar: ['الألفة (Affinity)', 'جسم مضاد/ربيطة مرتبطة تساهمياً', 'ارتباط حيوي نوعي جداً (الأعلى انتقائية)'], en: ['Affinity', 'Covalently bound antibody/ligand', 'Specific bio-binding (most selective)'] }
+            ]
+          }
+        ],
+        mistakes: {
+          ar: [
+            'الخلط بين DTA و DSC: الأولى تقيس فرق درجة الحرارة (ΔT)، بينما الثانية تقيس الطاقة/التدفق الحراري كمياً.',
+            'الاعتقاد أن TGA تكشف درجة الانصهار — الصواب: الانصهار لا يصاحبه تغير في الكتلة فلا يظهر في TGA بل في DSC/DTA.',
+            'نسيان شرط كفاءة التيار 100% عند تطبيق قانون فاراداي في التحليل الكولومتري.'
+          ],
+          en: [
+            'Confusing DTA and DSC: DTA measures ΔT; DSC quantitatively measures heat flow/energy.',
+            'Thinking TGA detects melting point — Correct: Melting involves no mass change, so it appears in DSC/DTA, not TGA.',
+            'Forgetting the 100% current efficiency requirement for Faraday\'s law in coulometry.'
+          ]
+        }
+      },
+      colloids: {
+        summary: {
+          ar: 'الغرويات نظام من طورين (طور مشتت ووسط تشتت) بأقطار (10–2000 Å). تُصنف إلى 8 أنواع وإلى محبة للمذيب (Lyophilic: عكسية، لزجة، تترسب بتركيز عالٍ من الإلكتروليت) ونافرة للمذيب (Lyophobic: غير عكسية، تحتاج طرق تشتيت أو تجميع). تتميز بتأثير تندال والحركة البراونية وجهد زيتا، وتُنقّى بـ Dialysis و Electrodialysis و Ultrafiltration.',
+          en: 'Colloids consist of dispersed phase (10–2000 Å) in a dispersion medium. Divided into 8 types and Lyophilic (reversible, solvated, viscous) vs. Lyophobic (irreversible, prepared by dispersion/aggregation). Key features: Tyndall effect, Brownian motion, Helmholtz double layer/zeta potential, Hardy–Schulze coagulation, and purification via dialysis/electrodialysis/ultrafiltration.'
+        },
+        comparisons: [
+          {
+            title: { ar: 'الصول المحب للمذيب (Lyophilic) مقابل النافر للمذيب (Lyophobic)', en: 'Lyophilic vs. Lyophobic Sols' },
+            headers: { ar: ['المعيار', 'Lyophilic (محب للمذيب)', 'Lyophobic (نافر للمذيب)'], en: ['Criterion', 'Lyophilic Sol', 'Lyophobic Sol'] },
+            rows: [
+              { ar: ['التحضير', 'بسيط بالتسخين والخلط (نشا، جيلاتين)', 'طرق خاصة (تشتيت أو تجميع: Au, Fe(OH)₃)'], en: ['Preparation', 'Simple warming/mixing (starch, gelatin)', 'Special methods (dispersion/aggregation: Au)'] },
+              { ar: ['الانعكاسية والإذابة', 'عكسي (Reversible) + محاط بغلاف إذابة', 'غير عكسي (Irreversible) + لا يوجد غلاف إذابة'], en: ['Reversibility & Solvation', 'Reversible + solvated layer', 'Irreversible + no solvation'] },
+              { ar: ['اللزوجة والترسيب', 'لزوجة عالية؛ يترسب بتركيز عالٍ للإلكتروليت', 'لزوجة كالوسط؛ يترسب بتركيز منخفض'], en: ['Viscosity & Precipitation', 'High viscosity; high electrolyte conc.', 'Medium viscosity; low electrolyte conc.'] }
+            ]
+          },
+          {
+            title: { ar: 'طرق تحضير الصول النافر للمذيب (Dispersion vs. Aggregation)', en: 'Sol Preparation: Dispersion vs. Aggregation' },
+            headers: { ar: ['الفئة', 'الطرق', 'أمثلة المقرر'], en: ['Category', 'Methods', 'Course Examples'] },
+            rows: [
+              { ar: ['التشتيت (Dispersion)', 'Colloid mill، قوس بريدج، الببتزة', 'أحبار الطباعة | Au/Ag/Pt | Fe(OH)₃ + FeCl₃'], en: ['Dispersion (Top-down)', 'Colloid mill, Bredig\'s Arc, Peptization', 'Inks | Au/Ag/Pt | Fe(OH)₃ + FeCl₃'] },
+              { ar: ['التجميع (Aggregation)', 'تحلل مزدوج، اختزال، أكسدة، تميؤ، تغيير مذيب', 'As₂S₃ | Ag+Tannic acid | S sol | Fe(OH)₃ | S/Ethanol+H₂O'], en: ['Aggregation (Bottom-up)', 'Double decomp, Reduction, Oxidation, Hydrolysis, Solvent change', 'As₂S₃ | Ag+Tannic | S sol | Fe(OH)₃ | S/EtOH+H₂O'] }
+            ]
+          }
+        ],
+        mistakes: {
+          ar: [
+            'الاعتقاد أن تأثير تندال يُستخدم في المجهر الإلكتروني — خطأ! المجهر الإلكتروني يُستخدم لتحديد حجم وشكل الجسيمات.',
+            'الاعتقاد أن العوامل المختزلة في طريقة الاختزال غير عضوية — خطأ! هي عادةً مركبات عضوية مثل Tannic acid.',
+            'الاعتقاد أن تغيير المذيب (Change of solvent) يتضمن تفاعلاً كيميائياً — خطأ! يعتمد على نقص الذوبانية فقط.',
+            'استخدام Electrodialysis لإزالة السكر أو اليوريا — خطأ! لا يصلح لغير الإلكتروليتات.'
+          ],
+          en: [
+            'Thinking Tyndall effect is used for electron microscopy — False! Electron microscopy identifies particle size & shape.',
+            'Thinking reducing agents in Reduction method are inorganic — False! They are usually organic (e.g., tannic acid).',
+            'Thinking Change of solvent involves a chemical reaction — False! It relies solely on decreased solubility.',
+            'Using electrodialysis for sugar or urea — False! Not meant for nonelectrolyte impurities.'
+          ]
+        }
+      },
+      classrule: {
+        summary: {
+          ar: 'قاعدة الصنف لجيبس (F = C − P + 2) والقاعدة المختزلة للأنظمة المكثفة (F = C − P + 1) تحدد درجات الحرية للأنظمة غير المتجانسة. تصف معادلة كلابيرون ميل حدود الأطوار (سالب للماء وموجب لـ CO₂)، بينما تصف كلاوزيوس–كلابيرون منحنى التبخر. وفي نظام Ag–Pb الثنائي تلتقي منحنيات التجمد عند النقطة الإيوتكتيكية (303°C، 97.5% Pb، F=0).',
+          en: 'Gibbs Phase Rule (F = C − P + 2) and Reduced Phase Rule (F = C − P + 1) govern heterogeneous equilibria. Clapeyron describes phase boundary slopes (negative for water fusion, positive for CO₂), while Clausius–Clapeyron describes vaporization. In the condensed Ag–Pb system, freezing curves meet at Eutectic C (303°C, 97.5% Pb, F=0).'
+        },
+        comparisons: [
+          {
+            title: { ar: 'مقارنة مخططات الأطوار: الماء مقابل CO₂ مقابل نظام Ag–Pb', en: 'Phase Diagrams Comparison: Water vs. CO₂ vs. Ag–Pb' },
+            headers: { ar: ['المعيار', 'نظام الماء (H₂O)', 'نظام CO₂', 'نظام Ag–Pb'], en: ['Criterion', 'Water (H₂O)', 'CO₂ System', 'Ag–Pb System'] },
+            rows: [
+              { ar: ['المكونات والقاعدة', 'C=1 | F = C − P + 2', 'C=1 | F = C − P + 2', 'C=2 | مختزلة F = C − P + 1'], en: ['Components & Rule', 'C=1 | F = C − P + 2', 'C=1 | F = C − P + 2', 'C=2 | Reduced F = C − P + 1'] },
+              { ar: ['ميل حد الانصهار', 'سالب (مائل لليسار)', 'موجب (مائل لليمين)', 'مخطط T–Composition'], en: ['Fusion Curve Slope', 'Negative (slopes left)', 'Positive (slopes right)', 'T–Composition diagram'] },
+              { ar: ['النقطة عديمة التغير (F=0)', 'ثلاثية: 0.0076°C, 4.58 mmHg', 'ثلاثية: −56.6°C, 5.11 atm', 'إيوتكتيكية: 303°C (97.5% Pb)'], en: ['Invariant Point (F=0)', 'Triple: 0.0076°C, 4.58 mmHg', 'Triple: −56.6°C, 5.11 atm', 'Eutectic: 303°C (97.5% Pb)'] }
+            ]
+          }
+        ],
+        mistakes: {
+          ar: [
+            'استخدام F = C − P + 2 للأنظمة المكثفة مثل Ag–Pb — الصواب: نستخدم المختزلة F = C − P + 1 لغياب الطور البخاري.',
+            'عدّ خليط الغازات (N₂, H₂, O₂) كـ 3 أطوار — الصواب: أي خليط غازات يمثل طوراً واحداً فقط (P = 1).',
+            'الخلط بين ميل منحنى انصهار الماء (سالب لأن V_ice > V_water) ومنحنى انصهار CO₂ (موجب).',
+            'الاعتقاد أن الضغط البخاري للطور شبه المستقر (OA\') أقل من المستقر — الصواب: دائماً أعلى منه عند نفس الحرارة.'
+          ],
+          en: [
+            'Using F = C − P + 2 for condensed Ag–Pb — Correct: Use Reduced Phase Rule F = C − P + 1.',
+            'Counting a mixture of 3 gases as 3 phases — Correct: Any gas mixture is ALWAYS P = 1.',
+            'Confusing water\'s negative fusion slope (V_ice > V_water) with CO₂\'s positive slope.',
+            'Thinking metastable vapor pressure (OA\') is lower — Correct: Always HIGHER than the stable phase at the same T.'
+          ]
+        }
+      }
+    };
+
+    // =========================================================================
+    // 4. FLASHCARDS DATA (Categorized by Chapter, Bilingual)
+    // =========================================================================
+    const FLASHCARDS = [
+      { id: 'fc-1', ch: 'sep', front: { ar: 'ما القانون الصحيح لحساب الكسر المتبقي (q) في الطور المائي بعد n استخلاصات؟', en: 'What is the equation for the fraction remaining (q) in the aqueous phase after n extractions?' }, back: { ar: 'q = ( V₁ / (V₁ + K · V₂) )ⁿ — حيث V₂ هو حجم المذيب العضوي في الدفعة الواحدة.', en: 'q = ( V₁ / (V₁ + K · V₂) )ⁿ — where V₂ is the organic solvent volume per single extraction.' } },
+      { id: 'fc-2', ch: 'sep', front: { ar: 'ما المدى المثالي لعامل السعة (Capacity Factor, k\') في الكروماتوغرافيا؟', en: 'What is the optimum range for the capacity factor (k\') in chromatography?' }, back: { ar: 'k\' = 2 – 10 (فصل مثالي). أما ≤ 1 فضعيف (Poor)، وأكبر من 30 فبطيء (Slow).', en: 'k\' = 2 – 10 (Optimum). k\' ≤ 1 is poor; k\' > 30 is slow.' } },
+      { id: 'fc-3', ch: 'sep', front: { ar: 'ما هي معادلة فان ديمتر (Van Deemter) ومعادلة السرعة الخطية المثلى؟', en: 'State the Van Deemter equation and the optimum linear velocity formula.' }, back: { ar: 'H = A + B/μ + C·μ | والسرعة المثلى: μ_opt = √(B/C) حيث يكون H أقل ما يمكن.', en: 'H = A + B/μ + C·μ | Optimum velocity: μ_opt = √(B/C) where H is minimized.' } },
+      { id: 'fc-4', ch: 'sep', front: { ar: 'أي المركبات تخرج أولاً في RPLC (عمود C18) وأيها في NPLC؟', en: 'Which analytes elute first in RPLC (C18) vs. NPLC?' }, back: { ar: 'في RPLC تخرج المركبات الأكثر قطبية أولاً، بينما في NPLC تخرج المركبات غير القطبية أولاً.', en: 'In RPLC, the most polar analytes elute first; in NPLC, non-polar analytes elute first.' } },
+      { id: 'fc-5', ch: 'sep', front: { ar: 'لماذا تخرج الجزيئات الكبيرة أولاً في كروماتوغرافيا الاستبعاد الحجمي (SEC)؟', en: 'Why do large molecules elute first in Size-Exclusion Chromatography (SEC)?' }, back: { ar: 'لأنها أكبر من مسام الطور الثابت فتُستبعد منها وتسلك المسار الأسرع، بينما تدخل الصغيرة المسام وتتأخر.', en: 'They are too large to enter stationary phase pores and travel faster, whereas small molecules are trapped inside pores.' } },
+      { id: 'fc-6', ch: 'sep', front: { ar: 'ما الفرق الأساسي بين كواشف GC الثلاثة: TCD و FID و ECD؟', en: 'Compare GC detectors: TCD, FID, and ECD.' }, back: { ar: 'TCD: شامل غير متلف | FID: للعضويات (1000× أدق، لا يرى الماء) | ECD: شديد الانتقائية للهالوجينات والمبيدات.', en: 'TCD: universal, non-destructive | FID: organics (1000× more sensitive, blind to water) | ECD: selective for halogens/pesticides.' } },
+      { id: 'fc-7', ch: 'sep', front: { ar: 'ما هو الطور الثابت في كروماتوغرافيا الورق (PC) وما آلية الفصل فيها؟', en: 'What is the stationary phase and separation mechanism in Paper Chromatography (PC)?' }, back: { ar: 'الطور الثابت هو الماء الممتز على ألياف السليلوز، والآلية هي التجزئة (Partition).', en: 'Stationary phase is water adsorbed on cellulose fibers; mechanism is partition.' } },
+      { id: 'fc-8', ch: 'sep', front: { ar: 'كم يجب أن تكون درجة حرارة منفذ الحقن (Flash Vaporizer) في جهاز GC؟', en: 'How hot should the GC flash vaporizer sample port be?' }, back: { ar: 'أعلى بحوالي 50°C من درجة غليان أقل مكون تطايراً في العينة لضمان التبخر الفوري ومنع اتساع الحزم.', en: 'About 50°C higher than the boiling point of the least volatile component in the sample.' } },
+      { id: 'fc-9', ch: 'sep', front: { ar: 'قارن بين أعمدة GC الشعرية: WCOT و SCOT و PLOT.', en: 'Compare GC capillary columns: WCOT, SCOT, and PLOT.' }, back: { ar: 'WCOT: الجدار مطلي بسائل (الأعلى كفاءة) | SCOT: جدار مبطن بدعامة صلبة تحمل السائل (سعة أكبر وكفاءة أقل قليلاً من WCOT) | PLOT: طور صلب مسامي مرتبط بالجدار.', en: 'WCOT: wall coated with liquid (highest efficiency) | SCOT: lined with solid support holding more liquid (higher capacity, slightly lower efficiency) | PLOT: porous solid bonded to wall.' } },
+      { id: 'fc-10', ch: 'sep', front: { ar: 'ما شروط اختيار المعيار الداخلي (Internal Standard) في التحليل الكمي بـ GC؟', en: 'What are the 3 requirements for an Internal Standard in quantitative GC?' }, back: { ar: '1) أن يكون غائباً تماماً في العينة الأصلية، 2) أن تنفصل قمته تماماً عن جميع القمم الأخرى، 3) أن يظهر قريباً من قمة المحلل (يحقق دقة 0.5–1%).', en: '1) Absent from the original sample, 2) Well-separated from all other peaks, 3) Elutes close to the analyte peak (0.5–1% precision).' } },
+      { id: 'fc-11', ch: 'colloids', front: { ar: 'ما مدى قطر جسيمات الغرويات في مقرر (4022146-1) وما شرطا تأثير تندال؟', en: 'What is the colloidal diameter range (in Å) and the 2 conditions for the Tyndall effect?' }, back: { ar: 'القطر: 10 Å إلى 2000 Å. الشرطان: (1) قطر الجسيم أصغر من طول موجة الضوء، (2) فرق كبير في معامل الانكسار بين الجسيم والوسط.', en: 'Diameter: 10 Å to 2000 Å. Conditions: (1) diameter < wavelength of light used, (2) large difference in refractive index between particles and medium.' } },
+      { id: 'fc-12', ch: 'colloids', front: { ar: 'اذكر طرق تحضير الصول بالتشتيت (Dispersion) وطرق التجميع (Aggregation).', en: 'List the Dispersion vs. Aggregation methods for preparing lyophobic sols.' }, back: { ar: 'التشتيت: الطحن الميكانيكي (Colloid mill)، قوس بريدج (Bredig\'s Arc)، الببتزة (Peptization). التجميع: تحلل مزدوج، اختزال، أكسدة، تميؤ، تغيير المذيب.', en: 'Dispersion: Mechanical (colloid mill), Bredig\'s Arc, Peptization. Aggregation: Double decomposition, Reduction, Oxidation, Hydrolysis, Change of solvent.' } },
+      { id: 'fc-13', ch: 'colloids', front: { ar: 'ما هو جهد زيتا (Zeta Potential) ولماذا لا يصلح Electrodialysis للسكر واليوريا؟', en: 'Define Zeta Potential and explain why electrodialysis cannot remove sugar or urea.' }, back: { ar: 'جهد زيتا: فرق الجهد بين الطبقة المدمجة (Compact) وباقي المحلول عبر الطبقة المنتشرة (Diffuse). والغسيل الكهربائي لا يصلح للسكر واليوريا لأنهما مواد غير إلكتروليتية (غير مشحونة).', en: 'Zeta potential is the potential difference between the compact layer and bulk solution across the diffuse layer. Electrodialysis fails for sugar/urea because they are uncharged nonelectrolytes.' } },
+      { id: 'fc-14', ch: 'classrule', front: { ar: 'ما نص قاعدة الصنف لجيبس والقاعدة المختزلة، وما عدد الأطوار في خليط غازات (N₂, H₂, O₂)؟', en: 'State Gibbs Phase Rule, the Reduced Phase Rule, and P for a mixture of N₂, H₂, and O₂.' }, back: { ar: 'قاعدة جيبس: F = C − P + 2 | المختزلة (للأنظمة المكثفة): F = C − P + 1 | خليط الغازات دائماً طور واحد (P = 1).', en: 'Gibbs: F = C − P + 2 | Reduced (condensed): F = C − P + 1 | Any gas mixture is always P = 1.' } },
+      { id: 'fc-15', ch: 'classrule', front: { ar: 'لماذا يميل منحنى انصهار الجليد (OC) لليسار بينما يميل منحنى انصهار CO₂ لليمين؟', en: 'Why does the fusion curve of water slope left (negative) while CO₂ slopes right (positive)?' }, back: { ar: 'وفق معادلة كلابيرون (dP/dT = ΔH_m / T·ΔV_m): في الماء V_ice > V_water فتكون ΔV_m سالبة والميل سالباً (الضغط يخفض الانصهار)، عكس CO₂.', en: 'By Clapeyron (dP/dT = ΔH_m / T·ΔV_m): for water V_ice > V_water so ΔV_m < 0 (negative slope; pressure lowers m.p.), opposite to CO₂.' } },
+      { id: 'fc-16', ch: 'classrule', front: { ar: 'لماذا لا يوجد CO₂ سائل عند الضغط الجوي العادي (1 atm)؟ وما النقطة الإيوتكتيكية لنظام Ag–Pb؟', en: 'Why can\'t liquid CO₂ exist at 1 atm? State the Eutectic point of the Ag–Pb system.' }, back: { ar: 'لأن النقطة الثلاثية لـ CO₂ تقع عند 5.11 atm (−56.6°C) أي أعلى من 1 atm. والنقطة الإيوتكتيكية لـ Ag–Pb هي C عند 303°C وتركيب 97.5% Pb و 2.5% Ag (F = 0).', en: 'CO₂\'s triple point is at 5.11 atm (−56.6°C), above 1 atm. Ag–Pb Eutectic point C is at 303°C with 97.5% Pb & 2.5% Ag (F = 0).' } }
+    ];
+
+    // =========================================================================
+    // 5. QUIZ BANK (All Required Types: MCQ, T/F, Fill, Calc, Matching, Analysis)
+    // =========================================================================
+    const QUIZ_BANK = [
+      {
+        id: 'q1', ch: 'sep', diff: 'easy', type: 'calc',
+        q: { ar: 'مسألة اختبار (جامعة أم القرى): محلول مائي حجمه 200 mL ومعامل التوزيع K=5 يُستخلص بـ 400 mL من الإيثر على 4 دفعات متساوية (100 mL لكل دفعة). احسب النسبة المئوية المتبقية في الطبقة المائية (%).', en: 'UQU Exam Problem: 200 mL aqueous solution (K=5) is extracted with 400 mL ether in 4 equal portions (100 mL each). Calculate the percentage remaining in the aqueous phase (%).' },
+        ansNum: 0.66, tol: 0.05, unit: '%',
+        exp: { ar: 'q = (200 / (200 + 5×100))⁴ × 100 = (200/700)⁴ × 100 ≈ 0.66%.', en: 'q = (200 / (200 + 5×100))⁴ × 100 = (200/700)⁴ × 100 ≈ 0.66%.' }
+      },
+      {
+        id: 'q2', ch: 'sep', diff: 'easy', type: 'mcq',
+        q: { ar: 'في الكروماتوغرافيا الغازية (GC)، أي كاشف يُعد الأكثر انتقائية للمبيدات المكلورة والمركبات الحاوية على ذرات ذات سالبية كهربائية عالية (الهالوجينات)؟', en: 'In Gas Chromatography (GC), which detector is extremely selective for chlorinated pesticides and compounds with electronegative halogen atoms?' },
+        opts: { ar: ['TCD (التوصيل الحراري)', 'FID (التأين باللهب)', 'ECD (التقاط الإلكترون)', 'Refractive Index (معامل الانكسار)'], en: ['TCD (Thermal Conductivity)', 'FID (Flame Ionization)', 'ECD (Electron Capture)', 'Refractive Index'] },
+        ans: 2,
+        exp: { ar: 'كاشف التقاط الإلكترون (ECD) يستخدم مصدر بيتا (³H أو ⁶³Ni) ويقيس انخفاض التيار عند التقاط الإلكترونات بواسطة الهالوجينات ومجموعات النيترو.', en: 'ECD uses a β-emitter (³H or ⁶³Ni) and detects current decrease when electronegative halogens/nitro groups capture electrons.' }
+      },
+      {
+        id: 'q3', ch: 'sep', diff: 'medium', type: 'tf',
+        q: { ar: 'صح أم خطأ: في كروماتوغرافيا الاستبعاد الحجمي (Size-Exclusion Chromatography)، تخرج الجزيئات الصغيرة أولاً لأنها تمر بسهولة عبر مسام الطور الثابت، بينما تتأخر الجزيئات الكبيرة.', en: 'True or False: In Size-Exclusion Chromatography (SEC), smaller molecules elute first because they pass easily through the pores, while larger molecules are delayed.' },
+        ans: false,
+        exp: { ar: 'خطأ! الجزيئات الكبيرة تُستبعد من المسام فتسلك المسار الأسرع وتخرج أولاً، بينما تدخل الجزيئات الصغيرة داخل المسام وتستغرق وقتاً أطول.', en: 'False! Larger molecules are excluded from pores and elute FIRST, while smaller molecules get trapped inside pores and elute later.' }
+      },
+      {
+        id: 'q4', ch: 'sep', diff: 'medium', type: 'mcq',
+        q: { ar: 'لماذا تُفضّل الأعمدة الشعرية (Capillary WCOT/SCOT) على الأعمدة المعبأة (Packed) في معظم تطبيقات GC الحديثة؟', en: 'Why have Capillary (open-tubular) columns replaced Packed columns in most modern GC applications?' },
+        opts: {
+          ar: ['لأن سعة العينة فيها أكبر بكثير وسعرها أرخص', 'لأنها توفر دقة فصل أعلى، زمن تحليل أقصر، وحساسية أكبر', 'لأنها لا تحتاج إلى غاز حامل أو فرن', 'لأنها تستخدم فقط لفصل الغازات غير المتطايرة'],
+          en: ['Much larger sample capacity and lower cost', 'Higher resolution, shorter analysis times, and greater sensitivity', 'No carrier gas or oven required', 'Used only for non-volatile gases']
+        },
+        ans: 1,
+        exp: { ar: 'الأعمدة الشعرية توفر مئات الآلاف إلى مليون صفيحة نظرية فتعطي دقة أعلى وزمن تحليل أقصر وحساسية أكبر، لكن عيبها صغر سعة العينة وارتفاع التكلفة.', en: 'Capillary columns provide higher resolution, shorter analysis times, and greater sensitivity, though they have smaller sample capacity and higher cost.' }
+      },
+      {
+        id: 'q5', ch: 'sep', diff: 'hard', type: 'matching',
+        q: { ar: 'وصّل كل تقنية أو كاشف في طرق الفصل بالخاصية المطابقة له:', en: 'Match each separation technique or GC detector with its corresponding property:' },
+        pairs: [
+          { left: { ar: 'كاشف FID في GC', en: 'GC FID Detector' }, right: { ar: 'متلف؛ 1000× أدق من TCD؛ لا يستجيب للماء أو الهواء', en: 'Destructive; 1000× better than TCD; blind to H₂O/air' } },
+          { left: { ar: 'كاشف TCD في GC', en: 'GC TCD Detector' }, right: { ar: 'شامل وغير متلف؛ يعتمد على تبريد فتيل ساخن بالهيليوم', en: 'Universal & non-destructive; heated filament cooled by He' } },
+          { left: { ar: 'كروماتوغرافيا الورق (PC)', en: 'Paper Chromatography (PC)' }, right: { ar: 'تجزئة؛ الطور الثابت ماء ممتز على ألياف السليلوز', en: 'Partition; SP is water adsorbed on cellulose fibers' } },
+          { left: { ar: 'كروماتوغرافيا الألفة (Affinity)', en: 'Affinity Chromatography' }, right: { ar: 'الأكثر انتقائية؛ ارتباط جسم مضاد ببروتين محدد', en: 'Most selective; immobilized antibody binds specific protein' } }
+        ],
+        exp: { ar: 'تغطي هذه المطابقة أهم الفروقات بين كواشف GC وأنواع الكروماتوغرافيا في المحاضرات 6–10.', en: 'Covers core distinctions among GC detectors and chromatographic types from Lectures 6–10.' }
+      },
+      {
+        id: 'q6', ch: 'sep', diff: 'medium', type: 'fill',
+        q: { ar: 'أكمل الفراغ: في GC، يجب أن تكون حرارة منفذ التبخير الفوري (Sample port) أعلى بحوالي ____ درجة مئوية من درجة غليان أقل مكون تطايراً في العينة. (اكتب الرقم فقط)', en: 'Fill in the blank: In GC, the flash vaporizer sample port temperature is usually about ____ °C higher than the boiling point of the least volatile component. (Number only)' },
+        accepted: ['50', '50°c', '50 c'],
+        exp: { ar: 'القاعدة المعتمدة في المحاضرة 8 هي أن تكون حرارة منفذ الحقن أعلى بنحو 50°C لضمان التبخر الفوري ومنع اتساع الحزم.', en: 'Per Lecture 8, the sample port is set ~50°C above the least volatile component\'s b.p. for flash vaporization.' }
+      },
+      {
+        id: 'q7', ch: 'thermal', diff: 'easy', type: 'mcq',
+        q: { ar: 'أي تقنية تحليل حراري تقيس التدفق الحراري (الطاقة الممتصة أو المنبعثة) كمياً ونوعياً لتحديد الانصهار والتبلور ونقاء الأدوية؟', en: 'Which thermal analysis technique qualitatively and quantitatively measures heat flow (energy absorbed/released) to study melting, crystallization, and purity?' },
+        opts: { ar: ['TGA', 'DTG', 'DSC', 'TMA'], en: ['TGA', 'DTG', 'DSC', 'TMA'] },
+        ans: 2,
+        exp: { ar: 'المسعرية المسحية التفاضلية (DSC) تقيس التدفق الحراري والطاقة، بينما TGA للكتلة و DTA لفرق الحرارة و TMA للأبعاد.', en: 'DSC measures heat flow/energy, whereas TGA measures mass, DTA measures ΔT, and TMA measures dimensions.' }
+      },
+      {
+        id: 'q11', ch: 'colloids', diff: 'medium', type: 'mcq',
+        q: { ar: 'من أسئلة د. أروى: أيٌّ مما يلي لا يُعد من طرق التجميع (Aggregation Methods) لتحضير الصول؟', en: 'From Course Exam: Which of the following is NOT an Aggregation Method for preparing sols?' },
+        opts: {
+          ar: ['التحلل المزدوج (Double Decomposition)', 'الأكسدة (Oxidation)', 'قوس بريدج والببتزة والطحن الميكانيكي (All dispersion methods)', 'التميؤ (Hydrolysis)'],
+          en: ['Double Decomposition', 'Oxidation', 'Mechanical Dispersion, Bredig\'s Arc & Peptization', 'Hydrolysis']
+        },
+        ans: 2,
+        exp: { ar: 'الطحن الميكانيكي وقوس بريدج والببتزة كلها طرق تشتيت (Dispersion Methods) وليست طرق تجميع.', en: 'Mechanical dispersion, Bredig\'s Arc, and peptization are all Dispersion Methods, not Aggregation Methods.' }
+      },
+      {
+        id: 'q12', ch: 'colloids', diff: 'medium', type: 'tf',
+        q: { ar: 'صح أم خطأ (من أسئلة د. أروى): تتضمن طريقة تغيير المذيب (Change of solvent) تفاعلاً كيميائياً، كما أن العوامل المختزلة في طريقة الاختزال تكون عادةً مركبات غير عضوية.', en: 'True or False (Course Exam): The change of solvent method involves a chemical reaction, and reducing agents in the reduction method are usually inorganic.' },
+        ans: false,
+        exp: { ar: 'خطأ! طريقة تغيير المذيب لا تتضمن تفاعلاً كيميائياً (تعتمد على نقص الذوبانية فقط)، والعوامل المختزلة في طريقة الاختزال عادةً مركبات عضوية مثل Tannic acid.', en: 'False! Change of solvent involves NO chemical reaction, and reducing agents are usually organic compounds (e.g., tannic acid).' }
+      },
+      {
+        id: 'q13', ch: 'classrule', diff: 'easy', type: 'calc',
+        q: { ar: 'مسألة قاعدة الصنف: احسب عدد درجات الحرية (F) لنظام مكون من محلول مائي مشبع من NaCl في حالة اتزان مع ملح NaCl صلب وبخار ماء (C = 2, P = 3) باستخدام قاعدة الصنف لجيبس.', en: 'Phase Rule Calculation: Calculate the degrees of freedom (F) for a saturated NaCl aqueous solution in equilibrium with solid NaCl and water vapor (C = 2, P = 3) using Gibbs Phase Rule.' },
+        ansNum: 1, tol: 0, unit: '',
+        exp: { ar: 'F = C − P + 2 = 2 − 3 + 2 = 1 (نظام أحادي التغير Univariant).', en: 'F = C − P + 2 = 2 − 3 + 2 = 1 (Univariant system).' }
+      },
+      {
+        id: 'q14', ch: 'classrule', diff: 'medium', type: 'mcq',
+        q: { ar: 'في مخطط الطور لنظام المكون الواحد (الماء)، أي عبارة صحيحة حول المنحنى شبه المستقر (Metastable OA\') ومنحنى الانصهار (OC)؟', en: 'In the one-component Water phase diagram, which statement is TRUE regarding the metastable curve (OA\') and fusion curve (OC)?' },
+        opts: {
+          ar: ['الضغط البخاري للطور شبه المستقر أقل من المستقر، وميل OC موجب', 'الضغط البخاري للطور شبه المستقر أعلى من المستقر، وميل OC سالب', 'النظام عند النقطة الثلاثية O ثنائي التغير (F=2)', 'تقع النقطة الحرجة للماء عند 100°C و 1 atm'],
+          en: ['Metastable vapor pressure is lower than stable; OC slope is positive', 'Metastable vapor pressure is higher than stable; OC slope is negative', 'At triple point O the system is bivariant (F=2)', 'Critical point of water is at 100°C and 1 atm']
+        },
+        ans: 1,
+        exp: { ar: 'الضغط البخاري للطور شبه المستقر (الماء فائق التبريد) دائماً أعلى من الطور المستقر، ومنحنى انصهار الجليد OC يميل لليسار (ميل سالب).', en: 'Metastable supercooled water always has a higher vapor pressure than the stable phase, and water\'s fusion curve OC slopes negatively to the left.' }
+      },
+      {
+        id: 'q15', ch: 'classrule', diff: 'hard', type: 'analysis',
+        q: { ar: 'تحليل علمي (نظام Ag–Pb): لماذا نستخدم قاعدة الصنف المختزلة (F = C − P + 1) في نظام الفضة–الرصاص؟ وما هي درجة الحرارة والتركيب ودرجة الحرية عند النقطة الإيوتكتيكية C؟', en: 'Scientific Analysis (Ag–Pb System): Why is the Reduced Phase Rule (F = C − P + 1) used for Ag–Pb, and what are the temperature, composition, and F at Eutectic point C?' },
+        modelAns: {
+          ar: 'نستخدم القاعدة المختزلة لأنه نظام مكثف (صلب/سائل) يغيب فيه الطور البخاري فلا يؤثر متغير الضغط. وعند النقطة الإيوتكتيكية C تكون درجة الحرارة 303°C والتركيب 97.5% Pb و 2.5% Ag وتتعايش 3 أطوار فتكون F = 2 − 3 + 1 = 0 (نظام عديم التغير Invariant).',
+          en: 'The Reduced Phase Rule applies because Ag–Pb is a condensed solid/liquid system with no vapor phase (pressure effect is negligible). At Eutectic point C: T = 303°C, composition = 97.5% Pb & 2.5% Ag, 3 phases coexist, so F = 2 − 3 + 1 = 0 (invariant).'
+        },
+        exp: { ar: 'يجمع السؤال بين سبب استخدام القاعدة المختزلة وبيانات النقطة الإيوتكتيكية C في محاضرة 9.', en: 'Combines the condensed-system justification with exact Eutectic C parameters from Lecture 9.' }
+      }
+    ];
+
+    // =========================================================================
+    // 6. ORIGINAL SCIENTIFIC SVG DIAGRAMS
+    // =========================================================================
+    function renderScientificSvg(diagramId) {
+      if (!diagramId) return '';
+      if (diagramId === 'svg-extraction') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: قمع الفصل (Separatory Funnel) وتناقص الكسر المتبقي بالاستخلاص المتتالي', en:'Scientific Diagram: Separatory Funnel & Successive Extraction Decay'})}</div>
+            <svg viewBox="0 0 540 185" class="w-full h-44">
+              <!-- Separatory Funnel -->
+              <g transform="translate(20,10)">
+                <path d="M 65 15 L 95 15 L 95 25 C 130 40, 125 95, 86 125 L 86 160 L 74 160 L 74 125 C 35 95, 30 40, 65 25 Z" fill="none" stroke="currentColor" stroke-width="2" />
+                <!-- Organic Layer (Top) -->
+                <path d="M 48 52 Q 80 55 112 52 C 115 68 110 80 105 86 L 55 86 C 50 80 45 68 48 52 Z" fill="#fef08a" fill-opacity="0.7" />
+                <!-- Aqueous Layer (Bottom) -->
+                <path d="M 55 86 L 105 86 C 98 103 88 115 85 123 L 75 123 C 72 115 62 103 55 86 Z" fill="#38bdf8" fill-opacity="0.65" />
+                <!-- Stopcock -->
+                <rect x="66" y="136" width="28" height="7" rx="3" fill="#475569" />
+                <text x="135" y="72" fill="#ca8a04" font-size="11" font-weight="bold">Organic (S_org)</text>
+                <text x="135" y="106" fill="#0284c7" font-size="11" font-weight="bold">Aqueous (S_aq)</text>
+                <text x="80" y="174" text-anchor="middle" fill="currentColor" font-size="10">K_D = [S]_org / [S]_aq</text>
+              </g>
+              <!-- Decay Curve -->
+              <g transform="translate(275,18)">
+                <line x1="30" y1="135" x2="240" y2="135" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="15" x2="30" y2="135" stroke="currentColor" stroke-width="1.5" />
+                <path d="M 45 30 Q 85 100, 140 122 T 230 132" fill="none" stroke="#0d9488" stroke-width="3" />
+                <circle cx="45" cy="30" r="4.5" fill="#f59e0b" />
+                <circle cx="115" cy="112" r="4.5" fill="#10b981" />
+                <text x="55" y="28" fill="#d97706" font-size="10" font-weight="bold">n=1 (9.09%)</text>
+                <text x="122" y="106" fill="#059669" font-size="10" font-weight="bold">n=4 (0.66%)</text>
+                <text x="135" y="155" text-anchor="middle" fill="currentColor" font-size="10">Number of Extractions (n)</text>
+                <text x="10" y="75" text-anchor="middle" fill="currentColor" font-size="10" transform="rotate(-90 10 75)">q Remaining</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-chromatogram') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: الكروماتوغرام (t_M, t_R, W_b, R_s) ومنحنى فان ديمتر (Van Deemter)', en:'Scientific Diagram: Chromatogram Parameters & Van Deemter Plot'})}</div>
+            <svg viewBox="0 0 560 190" class="w-full h-44">
+              <!-- Chromatogram -->
+              <g transform="translate(10,10)">
+                <line x1="25" y1="145" x2="265" y2="145" stroke="currentColor" stroke-width="1.5" />
+                <line x1="25" y1="15" x2="25" y2="145" stroke="currentColor" stroke-width="1.5" />
+                <path d="M 25 145 L 55 145 Q 62 145 66 115 Q 70 145 77 145 L 115 145 C 130 145, 140 35, 155 35 C 170 35, 180 145, 195 145 C 208 145, 218 55, 232 55 C 246 55, 255 145, 265 145" fill="none" stroke="#0d9488" stroke-width="2.5" />
+                <text x="66" y="108" text-anchor="middle" fill="#64748b" font-size="10" font-weight="bold">t_M</text>
+                <text x="155" y="27" text-anchor="middle" fill="#0d9488" font-size="10" font-weight="bold">Peak A (t_R1)</text>
+                <text x="232" y="47" text-anchor="middle" fill="#4f46e5" font-size="10" font-weight="bold">Peak B (t_R2)</text>
+                <line x1="125" y1="140" x2="185" y2="140" stroke="#f59e0b" stroke-width="2" />
+                <text x="155" y="162" text-anchor="middle" fill="#d97706" font-size="10">W_b1 | R_s = 1.5 (Baseline)</text>
+              </g>
+              <!-- Van Deemter -->
+              <g transform="translate(295,10)">
+                <line x1="30" y1="145" x2="250" y2="145" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="15" x2="30" y2="145" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="125" x2="245" y2="125" stroke="#94a3b8" stroke-dasharray="3,3" />
+                <path d="M 42 20 Q 65 105, 100 105 T 240 48" fill="none" stroke="#4f46e5" stroke-width="2.8" />
+                <line x1="100" y1="105" x2="100" y2="145" stroke="#10b981" stroke-dasharray="3,3" stroke-width="1.5" />
+                <circle cx="100" cy="105" r="4.5" fill="#10b981" />
+                <text x="100" y="160" text-anchor="middle" fill="#10b981" font-size="10" font-weight="bold">μ_opt = √(B/C)</text>
+                <text x="15" y="80" text-anchor="middle" fill="currentColor" font-size="10" transform="rotate(-90 15 80)">HETP (H)</text>
+                <text x="180" y="38" fill="#4f46e5" font-size="10" font-weight="bold">H = A + B/μ + Cμ</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-hplc') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'مخطط علمي: مسار التدفق في جهاز الكروماتوغرافيا السائلة عالية الأداء (HPLC)', en:'Scientific Schematic: HPLC System Flow Diagram'})}</div>
+            <svg viewBox="0 0 560 110" class="w-full h-28">
+              <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0d9488"/></marker></defs>
+              <rect x="8" y="30" width="76" height="46" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+              <text x="46" y="50" text-anchor="middle" fill="#0369a1" font-size="10" font-weight="bold">Solvent</text>
+              <text x="46" y="64" text-anchor="middle" fill="#0369a1" font-size="9">Reservoir</text>
+              <line x1="84" y1="53" x2="104" y2="53" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)" />
+
+              <rect x="108" y="30" width="76" height="46" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8" />
+              <text x="146" y="50" text-anchor="middle" fill="#15803d" font-size="10" font-weight="bold">Degasser</text>
+              <text x="146" y="64" text-anchor="middle" fill="#15803d" font-size="9">&amp; Pump</text>
+              <line x1="184" y1="53" x2="204" y2="53" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)" />
+
+              <rect x="208" y="30" width="70" height="46" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+              <text x="243" y="56" text-anchor="middle" fill="#b45309" font-size="10" font-weight="bold">Injector</text>
+              <line x1="278" y1="53" x2="298" y2="53" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)" />
+
+              <rect x="302" y="30" width="84" height="46" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.8" />
+              <text x="344" y="50" text-anchor="middle" fill="#6d28d9" font-size="10" font-weight="bold">Column</text>
+              <text x="344" y="64" text-anchor="middle" fill="#6d28d9" font-size="9">(C18 / Silica)</text>
+              <line x1="386" y1="53" x2="406" y2="53" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)" />
+
+              <rect x="410" y="30" width="72" height="46" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.8" />
+              <text x="446" y="50" text-anchor="middle" fill="#be185d" font-size="10" font-weight="bold">Detector</text>
+              <text x="446" y="64" text-anchor="middle" fill="#be185d" font-size="9">UV / MS</text>
+              <line x1="482" y1="53" x2="502" y2="53" stroke="#0d9488" stroke-width="2" marker-end="url(#arr)" />
+
+              <rect x="506" y="30" width="48" height="46" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+              <text x="530" y="56" text-anchor="middle" fill="#334155" font-size="9" font-weight="bold">PC</text>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-planar') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: لوح TLC وحساب R_f (يسار) ومبدأ الرحلان الكهربائي (يمين)', en:'Scientific Diagram: TLC Plate & R_f Calculation (Left) vs. Electrophoresis (Right)'})}</div>
+            <svg viewBox="0 0 560 175" class="w-full h-40">
+              <!-- TLC Plate -->
+              <g transform="translate(30,10)">
+                <rect x="20" y="10" width="160" height="145" rx="6" fill="#fff" stroke="#64748b" stroke-width="2" />
+                <line x1="20" y1="30" x2="180" y2="30" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="4,3" />
+                <line x1="20" y1="130" x2="180" y2="130" stroke="#475569" stroke-width="1.5" />
+                <text x="186" y="34" fill="#0284c7" font-size="9" font-weight="bold">Solvent Front (5 cm)</text>
+                <text x="186" y="134" fill="#475569" font-size="9" font-weight="bold">Origin</text>
+                <!-- Spots -->
+                <circle cx="55" cy="70" r="6" fill="#0d9488" />
+                <text x="55" y="146" text-anchor="middle" fill="#0d9488" font-size="9" font-weight="bold">A (0.60)</text>
+                <circle cx="100" cy="114" r="6" fill="#e11d48" />
+                <text x="100" y="146" text-anchor="middle" fill="#e11d48" font-size="9" font-weight="bold">C (0.16)</text>
+                <circle cx="145" cy="50" r="6" fill="#4f46e5" />
+                <text x="145" y="146" text-anchor="middle" fill="#4f46e5" font-size="9" font-weight="bold">D (0.80)</text>
+              </g>
+              <!-- Electrophoresis -->
+              <g transform="translate(310,18)">
+                <rect x="10" y="45" width="60" height="80" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8" />
+                <rect x="165" y="45" width="60" height="80" rx="8" fill="#fce7f3" stroke="#db2777" stroke-width="1.8" />
+                <rect x="55" y="55" width="125" height="22" rx="4" fill="#f8fafc" stroke="#475569" stroke-width="1.5" />
+                <text x="35" y="95" text-anchor="middle" fill="#1d4ed8" font-size="14" font-weight="bold">(+)</text>
+                <text x="200" y="95" text-anchor="middle" fill="#be185d" font-size="14" font-weight="bold">(−)</text>
+                <circle cx="90" cy="66" r="5" fill="#1d4ed8" />
+                <text x="90" y="48" text-anchor="middle" fill="#1d4ed8" font-size="9" font-weight="bold">← Anions (−)</text>
+                <circle cx="145" cy="66" r="5" fill="#be185d" />
+                <text x="145" y="48" text-anchor="middle" fill="#be185d" font-size="9" font-weight="bold">Cations (+) →</text>
+                <text x="118" y="144" text-anchor="middle" fill="currentColor" font-size="10" font-weight="bold">Paper / Gel Electrophoresis</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-gc') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'مخطط علمي: مكونات جهاز الكروماتوغرافيا الغازية (GC) ومقارنة مقاطع الأعمدة (Packed / WCOT / SCOT)', en:'Scientific Schematic: GC Block Diagram & Column Cross-Sections (Packed / WCOT / SCOT)'})}</div>
+            <svg viewBox="0 0 560 190" class="w-full h-48">
+              <defs><marker id="arrgc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#4f46e5"/></marker></defs>
+              <!-- Top Flow: GC System -->
+              <rect x="8" y="18" width="76" height="46" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+              <text x="46" y="38" text-anchor="middle" fill="#0369a1" font-size="9.5" font-weight="bold">Carrier Gas</text>
+              <text x="46" y="52" text-anchor="middle" fill="#0369a1" font-size="8.5">He / H₂ / N₂</text>
+              <line x1="84" y1="41" x2="106" y2="41" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrgc)" />
+
+              <rect x="110" y="18" width="84" height="46" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.8" />
+              <text x="152" y="38" text-anchor="middle" fill="#b45309" font-size="9.5" font-weight="bold">Flash Injector</text>
+              <text x="152" y="52" text-anchor="middle" fill="#b45309" font-size="8.5">b.p. + 50°C</text>
+              <line x1="194" y1="41" x2="216" y2="41" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrgc)" />
+
+              <rect x="220" y="12" width="124" height="58" rx="10" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8" />
+              <text x="282" y="32" text-anchor="middle" fill="#c2410c" font-size="9.5" font-weight="bold">Column Oven</text>
+              <text x="282" y="46" text-anchor="middle" fill="#c2410c" font-size="8.5">Isothermal / Temp Prog</text>
+              <text x="282" y="59" text-anchor="middle" fill="#9a3412" font-size="8">(Capillary / Packed)</text>
+              <line x1="344" y1="41" x2="366" y2="41" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrgc)" />
+
+              <rect x="370" y="18" width="96" height="46" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.8" />
+              <text x="418" y="38" text-anchor="middle" fill="#be185d" font-size="9.5" font-weight="bold">GC Detector</text>
+              <text x="418" y="52" text-anchor="middle" fill="#be185d" font-size="8">TCD / FID / ECD / MS</text>
+              <line x1="466" y1="41" x2="488" y2="41" stroke="#4f46e5" stroke-width="2" marker-end="url(#arrgc)" />
+
+              <rect x="492" y="18" width="60" height="46" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.8" />
+              <text x="522" y="45" text-anchor="middle" fill="#334155" font-size="9" font-weight="bold">Data PC</text>
+
+              <!-- Bottom: Column Cross-Sections -->
+              <g transform="translate(45,95)">
+                <circle cx="55" cy="36" r="28" fill="#f1f5f9" stroke="#475569" stroke-width="2.5" />
+                <circle cx="44" cy="28" r="7" fill="#94a3b8" /><circle cx="64" cy="26" r="7" fill="#94a3b8" />
+                <circle cx="52" cy="44" r="7" fill="#94a3b8" /><circle cx="68" cy="43" r="6" fill="#94a3b8" />
+                <circle cx="39" cy="43" r="6" fill="#94a3b8" />
+                <text x="55" y="80" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="bold">Packed (High Cap.)</text>
+              </g>
+              <g transform="translate(225,95)">
+                <circle cx="55" cy="36" r="28" fill="#fff" stroke="#475569" stroke-width="2.5" />
+                <circle cx="55" cy="36" r="24" fill="none" stroke="#0d9488" stroke-width="3.5" />
+                <text x="55" y="80" text-anchor="middle" fill="#0d9488" font-size="9.5" font-weight="bold">WCOT (Best Eff.)</text>
+              </g>
+              <g transform="translate(405,95)">
+                <circle cx="55" cy="36" r="28" fill="#fff" stroke="#475569" stroke-width="2.5" />
+                <circle cx="55" cy="36" r="22" fill="none" stroke="#d97706" stroke-width="6" stroke-dasharray="3,2" />
+                <text x="55" y="80" text-anchor="middle" fill="#d97706" font-size="9.5" font-weight="bold">SCOT (Support Wall)</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-thermal') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: منحنى التحلل الحراري (TGA / DTG) ومنحنى DSC (ماص وطارد للحرارة)', en:'Scientific Diagram: TGA/DTG Decomposition Steps & DSC Endo/Exo Curve'})}</div>
+            <svg viewBox="0 0 560 185" class="w-full h-44">
+              <!-- TGA + DTG -->
+              <g transform="translate(15,10)">
+                <line x1="30" y1="140" x2="255" y2="140" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="15" x2="30" y2="140" stroke="currentColor" stroke-width="1.5" />
+                <!-- TGA Step Curve -->
+                <path d="M 35 28 L 80 28 C 95 28, 100 68, 115 68 L 160 68 C 175 68, 185 118, 205 118 L 248 118" fill="none" stroke="#ea580c" stroke-width="2.8" />
+                <!-- DTG Peaks -->
+                <path d="M 35 138 L 80 138 Q 98 92 115 138 L 160 138 Q 182 80 205 138 L 248 138" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-dasharray="4,2" />
+                <text x="65" y="22" fill="#ea580c" font-size="10" font-weight="bold">TGA (Mass %)</text>
+                <text x="182" y="75" text-anchor="middle" fill="#6366f1" font-size="9" font-weight="bold">DTG (dm/dt)</text>
+                <text x="142" y="158" text-anchor="middle" fill="currentColor" font-size="10">Temperature (°C)</text>
+              </g>
+              <!-- DSC -->
+              <g transform="translate(295,10)">
+                <line x1="30" y1="140" x2="255" y2="140" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="15" x2="30" y2="140" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="80" x2="250" y2="80" stroke="#94a3b8" stroke-dasharray="3,3" />
+                <path d="M 35 80 L 65 80 L 78 90 L 105 90 C 118 90, 125 25, 138 25 C 151 25, 158 90, 172 90 C 185 90, 195 132, 210 132 C 225 132, 232 90, 248 90" fill="none" stroke="#0d9488" stroke-width="2.6" />
+                <text x="72" y="104" fill="#64748b" font-size="9" font-weight="bold">T_g</text>
+                <text x="138" y="19" text-anchor="middle" fill="#0d9488" font-size="10" font-weight="bold">Endo (Melt/Decomp)</text>
+                <text x="210" y="140" text-anchor="middle" fill="#e11d48" font-size="9" font-weight="bold">Exo (Cryst)</text>
+                <text x="142" y="158" text-anchor="middle" fill="currentColor" font-size="10">Temperature (°C) — DSC</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-colloids') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: تأثير تندال (Tyndall Effect) والطبقة الكهربائية المزدوجة على جسيم الصول', en:'Scientific Diagram: Tyndall Effect & Electric Double Layer on a Sol Particle'})}</div>
+            <svg viewBox="0 0 560 175" class="w-full h-40">
+              <!-- Tyndall Effect -->
+              <g transform="translate(15,15)">
+                <rect x="5" y="55" width="42" height="22" rx="4" fill="#ef4444" />
+                <text x="26" y="70" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">Light</text>
+                <!-- True Solution Beaker -->
+                <rect x="65" y="25" width="75" height="90" rx="6" fill="#e0f2fe" fill-opacity="0.4" stroke="#0284c7" stroke-width="2" />
+                <line x1="47" y1="66" x2="140" y2="66" stroke="#ef4444" stroke-width="2" stroke-dasharray="2,2" />
+                <text x="102" y="132" text-anchor="middle" fill="currentColor" font-size="10" font-weight="bold">True Solution</text>
+                <!-- Colloid Beaker -->
+                <rect x="165" y="25" width="85" height="90" rx="6" fill="#ede9fe" fill-opacity="0.6" stroke="#7c3aed" stroke-width="2" />
+                <polygon points="165,61 250,53 250,79 165,71" fill="#f59e0b" fill-opacity="0.55" />
+                <circle cx="190" cy="65" r="3" fill="#7c3aed"/><circle cx="215" cy="62" r="3.5" fill="#7c3aed"/><circle cx="235" cy="69" r="3" fill="#7c3aed"/>
+                <text x="207" y="132" text-anchor="middle" fill="#7c3aed" font-size="10" font-weight="bold">Colloid (Tyndall)</text>
+              </g>
+              <!-- Electric Double Layer on AgCl Sol -->
+              <g transform="translate(310,12)">
+                <circle cx="115" cy="72" r="56" fill="none" stroke="#94a3b8" stroke-dasharray="4,3" stroke-width="1.5" />
+                <circle cx="115" cy="72" r="38" fill="#fef3c7" stroke="#d97706" stroke-width="2" />
+                <circle cx="115" cy="72" r="24" fill="#6366f1" />
+                <text x="115" y="76" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">AgCl</text>
+                <!-- Adsorbed Cl- -->
+                <text x="115" y="44" text-anchor="middle" fill="#b45309" font-size="10" font-weight="bold">Cl⁻</text>
+                <text x="115" y="106" text-anchor="middle" fill="#b45309" font-size="10" font-weight="bold">Cl⁻</text>
+                <text x="84" y="76" text-anchor="middle" fill="#b45309" font-size="10" font-weight="bold">Cl⁻</text>
+                <text x="146" y="76" text-anchor="middle" fill="#b45309" font-size="10" font-weight="bold">Cl⁻</text>
+                <!-- Counter-ions Na+ -->
+                <text x="115" y="24" text-anchor="middle" fill="#0284c7" font-size="10" font-weight="bold">Na⁺</text>
+                <text x="115" y="126" text-anchor="middle" fill="#0284c7" font-size="10" font-weight="bold">Na⁺</text>
+                <text x="115" y="148" text-anchor="middle" fill="currentColor" font-size="10" font-weight="bold">Electric Double Layer (Excess Cl⁻)</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      if (diagramId === 'svg-phaserule') {
+        return `
+          <div class="bg-slate-50 dark:bg-slatebg-850 p-4 rounded-2xl border border-slate-200 dark:border-slate-700">
+            <div class="text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">${t({ar:'رسم علمي: مخطط الطور للماء (C=1) ومخطط الفضة–الرصاص الإيوتكتيكي (Ag–Pb, C=2)', en:'Scientific Diagram: Water PT Phase Diagram (C=1) & Ag–Pb Eutectic Diagram (C=2)'})}</div>
+            <svg viewBox="0 0 560 195" class="w-full h-48">
+              <!-- Water PT Diagram -->
+              <g transform="translate(15,10)">
+                <line x1="30" y1="150" x2="255" y2="150" stroke="currentColor" stroke-width="1.5" />
+                <line x1="30" y1="12" x2="30" y2="150" stroke="currentColor" stroke-width="1.5" />
+                <!-- Curves OC (negative slope!), OA, OB, OA' -->
+                <line x1="115" y1="102" x2="78" y2="20" stroke="#eab308" stroke-width="3" />
+                <path d="M 115 102 Q 180 75 235 25" fill="none" stroke="#eab308" stroke-width="3" />
+                <path d="M 45 140 Q 82 125 115 102" fill="none" stroke="#eab308" stroke-width="3" />
+                <path d="M 55 120 Q 88 112 115 102" fill="none" stroke="#0284c7" stroke-width="1.8" stroke-dasharray="4,3" />
+                <circle cx="115" cy="102" r="4.5" fill="#e11d48" />
+                <circle cx="235" cy="25" r="4" fill="#0d9488" />
+                <text x="68" y="70" fill="currentColor" font-size="10" font-weight="bold">Ice</text>
+                <text x="148" y="55" fill="currentColor" font-size="10" font-weight="bold">Water</text>
+                <text x="195" y="128" fill="currentColor" font-size="10" font-weight="bold">Vapour</text>
+                <text x="80" y="18" fill="#ca8a04" font-size="9" font-weight="bold">C (OC)</text>
+                <text x="225" y="18" fill="#0d9488" font-size="9" font-weight="bold">A (374°C)</text>
+                <text x="122" y="114" fill="#e11d48" font-size="9" font-weight="bold">O (F=0)</text>
+                <text x="58" y="114" fill="#0284c7" font-size="8.5">OA' Metastable</text>
+                <text x="142" y="168" text-anchor="middle" fill="currentColor" font-size="10">Water System (P vs T)</text>
+              </g>
+              <!-- Ag-Pb Eutectic Diagram -->
+              <g transform="translate(295,10)">
+                <line x1="32" y1="150" x2="250" y2="150" stroke="currentColor" stroke-width="1.5" />
+                <line x1="32" y1="12" x2="32" y2="150" stroke="currentColor" stroke-width="1.5" />
+                <line x1="250" y1="12" x2="250" y2="150" stroke="currentColor" stroke-width="1" stroke-dasharray="2,2" />
+                <!-- Eutectic Horizontal 303C -->
+                <line x1="32" y1="108" x2="250" y2="108" stroke="#0284c7" stroke-width="1.5" stroke-dasharray="4,2" />
+                <!-- Curves AC and BC -->
+                <line x1="32" y1="22" x2="210" y2="108" stroke="#eab308" stroke-width="3" />
+                <line x1="250" y1="78" x2="210" y2="108" stroke="#eab308" stroke-width="3" />
+                <circle cx="210" cy="108" r="4.5" fill="#e11d48" />
+                <text x="140" y="42" text-anchor="middle" fill="currentColor" font-size="10" font-weight="bold">Liquid (Ag/Pb) F=2</text>
+                <text x="105" y="96" text-anchor="middle" fill="currentColor" font-size="9">Solid Ag + Soln</text>
+                <text x="140" y="132" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="bold">Solid Ag + Solid Pb (F=1)</text>
+                <text x="15" y="25" fill="currentColor" font-size="8.5">961°</text>
+                <text x="15" y="111" fill="#0284c7" font-size="8.5">303°</text>
+                <text x="253" y="80" fill="currentColor" font-size="8.5">327°</text>
+                <text x="200" y="98" text-anchor="middle" fill="#e11d48" font-size="9" font-weight="bold">C (F=0)</text>
+                <text x="140" y="168" text-anchor="middle" fill="currentColor" font-size="9.5">Ag–Pb (C: 97.5% Pb, 2.5% Ag)</text>
+              </g>
+            </svg>
+          </div>`;
+      }
+      return '';
+    }
+
+    // =========================================================================
+    // 7. VIEW RENDERERS (Dashboard, Learn, Review, Flashcards, Quiz)
+    // =========================================================================
+    function getChapterProgress(chId) {
+      const ch = CHAPTERS.find(c => c.id === chId);
+      if (!ch || ch.lessons.length === 0) return 0;
+      const done = ch.lessons.filter(l => state.studiedLessons.includes(l.id)).length;
+      return Math.round((done / ch.lessons.length) * 100);
+    }
+
+    function renderNavigation() {
+      // Language & Direction
+      const isAr = state.lang === 'ar';
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+
+      // Sidebar & Main Wrapper RTL/LTR placement
+      const sb = document.getElementById('sidebar');
+      const mw = document.getElementById('mainWrapper');
+      if (isAr) {
+        sb.classList.remove('left-0', 'border-r', '-translate-x-full');
+        sb.classList.add('right-0', 'border-l');
+        mw.classList.remove('lg:ml-72');
+        mw.classList.add('lg:mr-72');
+      } else {
+        sb.classList.remove('right-0', 'border-l', 'translate-x-full');
+        sb.classList.add('left-0', 'border-r');
+        mw.classList.remove('lg:mr-72');
+        mw.classList.add('lg:ml-72');
+      }
+      toggleMobileNav(false);
+
+      // Static labels
+      document.getElementById('brandSub').textContent = isAr ? 'منصة الكيمياء الجامعية' : 'Undergraduate Chemistry Platform';
+      document.getElementById('navViewsLabel').textContent = isAr ? 'الأقسام الرئيسية' : 'MAIN SECTIONS';
+      document.getElementById('navChaptersLabel').textContent = isAr ? 'الفصول الدراسية' : 'CHAPTERS';
+      document.getElementById('resetBtn').textContent = isAr ? 'تصفير السجل' : 'Reset Data';
+      document.getElementById('resetConfirmText').textContent = isAr ? 'هل تريد مسح جميع بيانات التقدم والاختبارات؟' : 'Clear all study progress and quiz history?';
+      document.getElementById('resetYesBtn').textContent = isAr ? 'نعم، مسح' : 'Yes, Reset';
+      document.getElementById('resetNoBtn').textContent = isAr ? 'إلغاء' : 'Cancel';
+      document.getElementById('langToggleBtn').textContent = isAr ? 'English' : 'العربية';
+      document.getElementById('themeToggleBtn').textContent = state.dark ? '☀️' : '🌙';
+
+      const views = [
+        { id: 'dashboard', icon: '📊', ar: 'لوحة متابعة التقدم', en: 'Dashboard' },
+        { id: 'learn', icon: '📖', ar: 'الشرح التعليمي', en: 'Learn' },
+        { id: 'review', icon: '📌', ar: 'المراجعة السريعة', en: 'Review' },
+        { id: 'flashcards', icon: '🃏', ar: 'البطاقات التعليمية', en: 'Flashcards' },
+        { id: 'quiz', icon: '📝', ar: 'الاختبارات الجامعية', en: 'Quiz & Exam' }
+      ];
+
+      document.getElementById('mainNavButtons').innerHTML = views.map(v => {
+        const active = state.view === v.id;
+        return `
+          <button onclick="setView('${v.id}')" class="w-full px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-bold transition ${active ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+            <span>${v.icon}</span>
+            <span>${t(v)}</span>
+          </button>`;
+      }).join('');
+
+      document.getElementById('sidebarChapters').innerHTML = CHAPTERS.map(ch => {
+        const pct = getChapterProgress(ch.id);
+        const active = state.activeChapter === ch.id && (state.view === 'learn' || state.view === 'review');
+        return `
+          <button onclick="openChapter('${ch.id}')" class="w-full p-2.5 rounded-xl text-start transition border ${active ? 'bg-teal-50 dark:bg-teal-950/40 border-teal-400 dark:border-teal-700' : 'bg-slate-50/70 dark:bg-slatebg-850 border-transparent hover:border-slate-300 dark:hover:border-slate-700'}">
+            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+              <span class="truncate">${ch.icon} ${t(ch.name)}</span>
+              <span class="text-teal-600 dark:text-teal-400">${pct}%</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+              <div class="h-full bg-teal-500 transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </button>`;
+      }).join('');
+
+      const curV = views.find(v => v.id === state.view);
+      document.getElementById('topViewTitle').textContent = `${curV.icon} ${t(curV)}`;
+      document.getElementById('topViewSub').textContent = isAr
+        ? 'Chemistry Study Hub — عربي / English'
+        : 'Chemistry Study Hub — Bilingual Academic Platform';
+    }
+
+    // ------------------- VIEW 1: DASHBOARD -------------------
+    function renderDashboard() {
+      const totalLessons = CHAPTERS.reduce((sum, c) => sum + c.lessons.length, 0);
+      const studiedCount = state.studiedLessons.length;
+      const cardsReviewed = Object.keys(state.flashStatus).length;
+      const needReviewCards = Object.entries(state.flashStatus).filter(([, s]) => s === 'review').map(([id]) => id);
+      const avgScore = state.quizHistory.length
+        ? Math.round(state.quizHistory.reduce((s, q) => s + q.pct, 0) / state.quizHistory.length)
+        : null;
+
+      // Determine weak chapters from missed questions & cards needing review
+      const weakChapters = new Set();
+      state.missedQuestions.forEach(qid => {
+        const q = QUIZ_BANK.find(x => x.id === qid);
+        if (q) weakChapters.add(q.ch);
+      });
+      needReviewCards.forEach(fid => {
+        const fc = FLASHCARDS.find(x => x.id === fid);
+        if (fc) weakChapters.add(fc.ch);
+      });
+
+      return `
+        <!-- Hero Banner -->
+        <div class="bg-gradient-to-l from-slate-900 via-teal-900 to-indigo-900 text-white rounded-3xl p-6 sm:p-8 shadow-lg flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-2 max-w-2xl">
+            <span class="inline-block px-3 py-1 rounded-full bg-white/10 text-teal-200 text-xs font-bold">${t({ar:'لوحة التحكم الأكاديمية', en:'Academic Progress Dashboard'})}</span>
+            <h3 class="text-2xl sm:text-3xl font-extrabold">${t({ar:'مرحباً بك في Chemistry Study Hub', en:'Welcome to Chemistry Study Hub'})}</h3>
+            <p class="text-slate-300 text-sm">${t({ar:'جميع الأرقام هنا تعكس نشاطك الحقيقي فقط دون أي بيانات تجريبية. ابدأ بدراسة الدروس أو مراجعة البطاقات أو حل الاختبارات.', en:'All metrics reflect your actual study activity only (no dummy data). Start studying lessons, reviewing flashcards, or taking quizzes.'})}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="setView('learn')" class="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-sm transition">${t({ar:'ابدأ المذاكرة ←', en:'Start Learning →'})}</button>
+            <button onclick="setView('quiz')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/20 transition">${t({ar:'اختبار تجريبي', en:'Take a Quiz'})}</button>
+          </div>
+        </div>
+
+        <!-- 4 Real Metric Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slatebg-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="text-xs font-bold text-slate-500">${t({ar:'الدروس المدروسة', en:'Lessons Studied'})}</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-teal-600 dark:text-teal-400 mt-1">${studiedCount} / ${totalLessons}</div>
+          </div>
+          <div class="bg-white dark:bg-slatebg-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="text-xs font-bold text-slate-500">${t({ar:'البطاقات المراجعة', en:'Flashcards Reviewed'})}</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">${cardsReviewed} / ${FLASHCARDS.length}</div>
+          </div>
+          <div class="bg-white dark:bg-slatebg-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="text-xs font-bold text-slate-500">${t({ar:'متوسط الاختبارات', en:'Average Quiz Score'})}</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">${avgScore !== null ? avgScore + '%' : '—'}</div>
+          </div>
+          <div class="bg-white dark:bg-slatebg-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="text-xs font-bold text-slate-500">${t({ar:'أسئلة تحتاج إعادة', en:'Missed Questions'})}</div>
+            <div class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">${state.missedQuestions.length}</div>
+          </div>
+        </div>
+
+        <!-- Chapter Progress + Weak Points & Last Activity -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white dark:bg-slatebg-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+            <h4 class="font-extrabold text-base">${t({ar:'نسبة إكمال كل فصل', en:'Chapter Completion Progress'})}</h4>
+            <div class="space-y-4">
+              ${CHAPTERS.map(ch => {
+                const pct = getChapterProgress(ch.id);
+                return `
+                  <div class="space-y-1.5">
+                    <div class="flex justify-between items-center text-sm font-bold">
+                      <button onclick="openChapter('${ch.id}')" class="hover:text-teal-600 transition">${ch.icon} ${t(ch.name)}</button>
+                      <span class="font-mono text-teal-600 dark:text-teal-400">${pct}%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div class="h-full bg-gradient-to-l from-teal-500 to-indigo-500 transition-all duration-500" style="width:${pct}%"></div>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slatebg-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-5">
+            <div>
+              <h4 class="font-extrabold text-base mb-2">${t({ar:'نقاط الضعف وموضوعات للمراجعة', en:'Weak Points & Needs Review'})}</h4>
+              ${weakChapters.size === 0
+                ? `<p class="text-xs text-slate-500 dark:text-slate-400">${t({ar:'لم تُسجل نقاط ضعف بعد. ستظهر هنا تلقائياً عند وجود أخطاء في الاختبارات أو بطاقات مصنفة «تحتاج مراجعة».', en:'No weak points recorded yet. Missed quiz topics and cards marked "Needs Review" will appear here.'})}</p>`
+                : `<div class="flex flex-wrap gap-2">${Array.from(weakChapters).map(cid => {
+                    const c = CHAPTERS.find(x => x.id === cid);
+                    return `<button onclick="openChapter('${cid}')" class="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold">${c.icon} ${t(c.name)}</button>`;
+                  }).join('')}</div>`
+              }
+            </div>
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800">
+              <h4 class="font-extrabold text-base mb-1">${t({ar:'آخر نشاط دراسي', en:'Last Study Activity'})}</h4>
+              <p class="text-xs text-slate-600 dark:text-slate-300">
+                ${state.lastActivity ? `${t(state.lastActivity)} <span class="block text-slate-400 mt-1 font-mono">${state.lastActivity.time}</span>` : t({ar:'لا يوجد نشاط مسجل بعد.', en:'No study activity recorded yet.'})}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Real Quiz History Table -->
+        <div class="bg-white dark:bg-slatebg-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <h4 class="font-extrabold text-base mb-3">${t({ar:'سجل درجات الاختبارات', en:'Quiz Score History'})}</h4>
+          ${state.quizHistory.length === 0
+            ? `<p class="text-sm text-slate-500">${t({ar:'لم تقم بإجراء أي اختبار بعد.', en:'You have not completed any quizzes yet.'})}</p>`
+            : `<div class="overflow-x-auto"><table class="w-full text-sm text-start border-collapse">
+                <thead><tr class="bg-slate-100 dark:bg-slate-800 text-xs"><th class="p-2.5">${t({ar:'التاريخ', en:'Date'})}</th><th class="p-2.5">${t({ar:'النطاق', en:'Scope'})}</th><th class="p-2.5">${t({ar:'الصعوبة', en:'Difficulty'})}</th><th class="p-2.5">${t({ar:'النتيجة', en:'Score'})}</th></tr></thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                  ${state.quizHistory.slice().reverse().map(h => `
+                    <tr>
+                      <td class="p-2.5 font-mono text-xs">${h.date}</td>
+                      <td class="p-2.5 font-bold">${h.chapter}</td>
+                      <td class="p-2.5 text-xs">${h.difficulty}</td>
+                      <td class="p-2.5 font-mono font-bold ${h.pct >= 70 ? 'text-emerald-600' : 'text-rose-600'}">${h.score}/${h.total} (${h.pct}%)</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table></div>`
+          }
+        </div>
+      `;
+    }
+
+    // ------------------- VIEW 2: LEARN -------------------
+    function renderLearn() {
+      const ch = CHAPTERS.find(c => c.id === state.activeChapter);
+      const chTabs = CHAPTERS.map(c => `
+        <button onclick="openChapter('${c.id}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${c.id === ch.id ? 'bg-teal-600 text-white shadow-sm' : 'bg-white dark:bg-slatebg-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500'}">
+          ${c.icon} ${t(c.name)}
+        </button>`).join('');
+
+      // Special honest academic view for "Class Rule / قاعدة الصنف"
+      if (ch.isMissingSource) {
+        return `
+          <div class="flex flex-wrap gap-2">${chTabs}</div>
+          <div class="bg-amber-50 dark:bg-amber-950/30 border-2 border-amber-400 dark:border-amber-700 rounded-3xl p-6 sm:p-8 space-y-5">
+            <div class="flex items-start gap-3">
+              <span class="text-3xl">⚠️</span>
+              <div class="space-y-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200 text-xs font-bold">${t(ch.sourceBadge)}</span>
+                <h3 class="text-xl sm:text-2xl font-extrabold text-amber-950 dark:text-amber-100">${t({ar:'تنبيه الأمانة العلمية: مصطلح «قاعدة الصنف – Class Rule»', en:'Academic Integrity Notice: "Class Rule"'})}</h3>
+                <p class="text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+                  ${t({
+                    ar: 'بعد فحص ملف المحاضرات المرفوع (Separation methoda L 1-12 0.pdf) بالكامل، تبيّن أنه يغطي: الاستخلاص بالمذيبات، الكروماتوغرافيا بأنواعها، التحليل الحراري، والكولومتري — ولا يحتوي على مصطلح «قاعدة الصنف». والتزاماً بتعليماتك الصارمة، لم نقم باختلاق تعريف له أو استبداله بمفهوم آخر (مثل قاعدة الطور لغيبس Phase Rule) حتى ترفع ملف المحاضرة الخاص به.',
+                    en: 'After thoroughly checking the uploaded PDF (Separation methoda L 1-12 0.pdf), it covers Solvent Extraction, Chromatography, Thermal Analysis, and Coulometry—and does NOT contain "Class Rule". In strict compliance with your instructions, we have not invented a definition or substituted another concept (such as Gibbs Phase Rule) until you provide the official lecture file.'
+                  })}
+                </p>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-slatebg-900 p-5 rounded-2xl border border-amber-200 dark:border-amber-800 space-y-3">
+              <label class="block text-sm font-bold text-slate-800 dark:text-slate-200">
+                ${t({ar:'مساحة ملاحظاتك الخاصة بـ «قاعدة الصنف» (تُحفظ تلقائياً في المتصفح):', en:'Your Personal Notes for "Class Rule" (auto-saved locally):'})}
+              </label>
+              <textarea id="classRuleTextarea" rows="5" placeholder="${t({ar:'الصق هنا نص المحاضرة أو القوانين الخاصة بقاعدة الصنف...', en:'Paste your lecture notes or formulas for Class Rule here...'})}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-300 dark:border-slate-700 text-sm">${state.classRuleNotes || ''}</textarea>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="saveClassRuleNotes()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold">${t({ar:'حفظ الملاحظات', en:'Save Notes'})}</button>
+                <button onclick="toggleLessonStudied('cr-1')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold">${state.studiedLessons.includes('cr-1') ? '✓ ' + t({ar:'تمت المراجعة', en:'Reviewed'}) : t({ar:'تحديد كمكتمل', en:'Mark Reviewed'})}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-wrap gap-2">${chTabs}</div>
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slatebg-900 px-5 py-3 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div class="font-extrabold text-lg">${ch.icon} ${t(ch.name)}</div>
+          <span class="text-xs px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">${t(ch.sourceBadge)}</span>
+        </div>
+
+        <div class="space-y-6">
+          ${ch.lessons.map((les, i) => {
+            const isDone = state.studiedLessons.includes(les.id);
+            return `
+              <article class="bg-white dark:bg-slatebg-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+                <!-- Lesson Header -->
+                <div class="p-5 sm:p-6 bg-slate-50 dark:bg-slatebg-850 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span class="text-xs font-bold text-teal-600 dark:text-teal-400">${t({ar:'الدرس', en:'Lesson'})} ${i+1} • ${t(les.level)}</span>
+                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">${t(les.title)}</h3>
+                  </div>
+                  <button onclick="toggleLessonStudied('${les.id}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${isDone ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 hover:border-emerald-500'}">
+                    ${isDone ? '✓ ' + t({ar:'تمت دراسته', en:'Studied'}) : t({ar:'تحديد كمدروس ✓', en:'Mark as Studied ✓'})}
+                  </button>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-5 text-sm">
+                  <!-- Objectives -->
+                  <div class="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800">
+                    <h4 class="font-bold text-teal-800 dark:text-teal-300 mb-1.5">🎯 ${t({ar:'أهداف التعلم', en:'Learning Objectives'})}</h4>
+                    <ul class="list-disc list-inside space-y-1 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+                      ${t(les.objectives).map(o => `<li>${o}</li>`).join('')}
+                    </ul>
+                  </div>
+
+                  <!-- Bilingual Definitions (Always shows Arabic + English counterparts) -->
+                  <div class="space-y-2.5">
+                    <h4 class="font-bold text-base text-slate-900 dark:text-white">📘 ${t({ar:'التعريفات والمفاهيم الأساسية (عربي + English)', en:'Core Definitions & Concepts (Bilingual)'})}</h4>
+                    <div class="grid grid-cols-1 gap-3">
+                      ${les.definitions.map(d => `
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slatebg-850 border border-slate-200 dark:border-slate-700 space-y-1.5">
+                          <div class="font-extrabold text-teal-700 dark:text-teal-400 text-sm">${d.term}</div>
+                          <p class="text-slate-800 dark:text-slate-200 text-xs sm:text-sm leading-relaxed" dir="rtl">${d.ar}</p>
+                          <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed border-t border-slate-200 dark:border-slate-700 pt-1.5" dir="ltr">${d.en}</p>
+                        </div>`).join('')}
+                    </div>
+                  </div>
+
+                  <!-- Step-by-step Mechanism -->
+                  <div>
+                    <h4 class="font-bold text-base text-slate-900 dark:text-white mb-2">⚙️ ${t({ar:'آلية العمل خطوة بخطوة', en:'Step-by-Step Mechanism'})}</h4>
+                    <ol class="list-decimal list-inside space-y-1.5 text-slate-700 dark:text-slate-300 text-xs sm:text-sm">
+                      ${t(les.mechanism).map(m => `<li>${m}</li>`).join('')}
+                    </ol>
+                  </div>
+
+                  <!-- Equations -->
+                  ${les.equations.length ? `
+                    <div>
+                      <h4 class="font-bold text-base text-slate-900 dark:text-white mb-2">📐 ${t({ar:'القوانين والمعادلات', en:'Laws & Equations'})}</h4>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        ${les.equations.map(eq => `
+                          <div class="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 flex flex-col justify-center">
+                            <span class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 mb-1">${t(eq.label)}</span>
+                            <div class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">${eq.html}</div>
+                          </div>`).join('')}
+                      </div>
+                    </div>` : ''}
+
+                  <!-- Original Scientific SVG Diagram -->
+                  ${renderScientificSvg(les.diagramId)}
+
+                  <!-- Lab Example & Exam Tips -->
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm">
+                      <strong class="block text-emerald-800 dark:text-emerald-300 mb-1">🧪 ${t({ar:'مثال تطبيقي من المختبر / الاختبار', en:'Lab / Exam Application'})}</strong>
+                      <p class="text-slate-700 dark:text-slate-300 leading-relaxed">${t(les.labExample)}</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs sm:text-sm">
+                      <strong class="block text-amber-800 dark:text-amber-300 mb-1">⭐ ${t({ar:'أهم نقاط الاختبار المتوقعة', en:'Expected Exam Highlights'})}</strong>
+                      <p class="text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">${t(les.examTips)}</p>
+                    </div>
+                  </div>
+                </div>
+              </article>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // ------------------- VIEW 3: REVIEW -------------------
+    function renderReview() {
+      const ch = CHAPTERS.find(c => c.id === state.activeChapter);
+      const rev = REVIEW_DATA[ch.id];
+      const chTabs = CHAPTERS.map(c => `
+        <button onclick="state.activeChapter='${c.id}'; saveState(); renderApp();" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${c.id === ch.id ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white dark:bg-slatebg-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500'}">
+          ${c.icon} ${t(c.name)}
+        </button>`).join('');
+
+      return `
+        <div class="flex flex-wrap gap-2">${chTabs}</div>
+
+        <!-- Rapid Summary -->
+        <div class="bg-white dark:bg-slatebg-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-2">
+          <h3 class="font-extrabold text-lg text-indigo-700 dark:text-indigo-400">⚡ ${t({ar:'الملخص السريع قبل الاختبار', en:'Rapid Pre-Exam Summary'})} — ${t(ch.name)}</h3>
+          <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${t(rev.summary)}</p>
+        </div>
+
+        <!-- Comparison Tables -->
+        ${rev.comparisons.map(tbl => `
+          <div class="bg-white dark:bg-slatebg-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+            <h4 class="font-extrabold text-base mb-3">📊 ${t(tbl.title)}</h4>
+            <table class="w-full text-xs sm:text-sm text-start border-collapse">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800">
+                  ${t(tbl.headers).map(h => `<th class="p-3 font-bold">${h}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                ${tbl.rows.map(r => `<tr>${t(r).map((cell, idx) => `<td class="p-3 ${idx===0?'font-bold text-teal-700 dark:text-teal-400':''}">${cell}</td>`).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`).join('')}
+
+        <!-- Common Student Mistakes -->
+        ${t(rev.mistakes).length ? `
+          <div class="bg-rose-50/70 dark:bg-rose-950/30 p-6 rounded-3xl border border-rose-200 dark:border-rose-800 space-y-2">
+            <h4 class="font-extrabold text-base text-rose-800 dark:text-rose-300">🚫 ${t({ar:'الأخطاء الشائعة التي يقع فيها الطلاب', en:'Common Student Mistakes'})}</h4>
+            <ul class="list-disc list-inside space-y-1.5 text-xs sm:text-sm text-rose-900 dark:text-rose-200">
+              ${t(rev.mistakes).map(m => `<li>${m}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+      `;
+    }
+
+    // ------------------- VIEW 4: FLASHCARDS (Spaced Repetition) -------------------
+    let fcFilter = 'all'; // all | sep | thermal | colloids | reviewOnly
+    let fcIndex = 0;
+
+    function getFilteredCards() {
+      if (fcFilter === 'all') return FLASHCARDS;
+      if (fcFilter === 'reviewOnly') return FLASHCARDS.filter(c => state.flashStatus[c.id] === 'review');
+      return FLASHCARDS.filter(c => c.ch === fcFilter);
+    }
+
+    function renderFlashcards() {
+      const cards = getFilteredCards();
+      if (fcIndex >= cards.length) fcIndex = 0;
+      const card = cards[fcIndex];
+      const status = card ? state.flashStatus[card.id] : null;
+
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slatebg-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div class="flex flex-wrap gap-2">
+            ${[
+              {id:'all', ar:'الكل', en:'All'},
+              {id:'sep', ar:'طرق الفصل', en:'Separation'},
+              {id:'thermal', ar:'التحلل الحراري', en:'Thermal'},
+              {id:'colloids', ar:'الغرويات', en:'Colloids'},
+              {id:'classrule', ar:'قاعدة الصنف', en:'Phase Rule'},
+              {id:'reviewOnly', ar:'📌 تحتاج مراجعة', en:'📌 Needs Review'}
+            ].map(f => `<button onclick="fcFilter='${f.id}'; fcIndex=0; renderApp();" class="px-3 py-1.5 rounded-xl text-xs font-bold ${fcFilter===f.id?'bg-teal-600 text-white':'bg-slate-100 dark:bg-slate-800'}">${t(f)}</button>`).join('')}
+          </div>
+          <span class="text-xs font-bold text-slate-500">${cards.length ? `${fcIndex + 1} / ${cards.length}` : '0 / 0'}</span>
+        </div>
+
+        ${!card ? `
+          <div class="bg-white dark:bg-slatebg-900 p-10 rounded-3xl border border-slate-200 dark:border-slate-800 text-center text-sm text-slate-500">
+            ${t({ar:'لا توجد بطاقات في هذا التصنيف حالياً.', en:'No flashcards in this filter currently.'})}
+          </div>` : `
+          <div class="perspective max-w-2xl mx-auto">
+            <div id="activeFlashCard" onclick="this.classList.toggle('flipped')" class="card-3d relative w-full h-72 cursor-pointer">
+              <!-- Front -->
+              <div class="card-face absolute inset-0 bg-white dark:bg-slatebg-900 rounded-3xl border-2 border-teal-500/40 shadow-lg p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+                <div class="flex items-center gap-2 mb-3">
+                  <span class="px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 text-xs font-bold">${t({ar:'السؤال / المفهوم', en:'Question / Concept'})}</span>
+                  ${status === 'mastered' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[11px] font-bold">✓</span>` : ''}
+                  ${status === 'review' ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[11px] font-bold">📌</span>` : ''}
+                </div>
+                <h3 class="text-lg sm:text-xl font-extrabold leading-relaxed">${t(card.front)}</h3>
+                <span class="text-xs text-slate-400 mt-5">${t({ar:'اضغط على البطاقة لإظهار الإجابة ↻', en:'Click card to reveal answer ↻'})}</span>
+              </div>
+              <!-- Back -->
+              <div class="card-face card-back absolute inset-0 bg-gradient-to-br from-slate-900 to-teal-900 text-white rounded-3xl shadow-lg p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+                <span class="px-2.5 py-1 rounded-full bg-white/15 text-emerald-300 text-xs font-bold mb-3">${t({ar:'الإجابة العلمية', en:'Scientific Answer'})}</span>
+                <p class="text-base sm:text-lg font-bold leading-relaxed">${t(card.back)}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spaced Repetition Controls -->
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="rateFlashcard('${card.id}','review')" class="px-5 py-2.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-sm font-bold hover:scale-105 transition">
+              📌 ${t({ar:'لم أعرفها / أعد مراجعتها', en:'Needs Review (Repeat Later)'})}
+            </button>
+            <button onclick="rateFlashcard('${card.id}','mastered')" class="px-5 py-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-sm font-bold hover:scale-105 transition">
+              ✓ ${t({ar:'أعرفها جيداً', en:'Mastered'})}
+            </button>
+          </div>
+          <div class="flex justify-center gap-4">
+            <button onclick="fcIndex=(fcIndex-1+${cards.length})%${cards.length}; renderApp();" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-bold">${t({ar:'السابقة', en:'Previous'})}</button>
+            <button onclick="fcIndex=(fcIndex+1)%${cards.length}; renderApp();" class="px-4 py-2 rounded-xl bg-teal-600 text-white text-sm font-bold">${t({ar:'التالية', en:'Next'})}</button>
+          </div>`}
+      `;
+    }
+
+    function rateFlashcard(cardId, rating) {
+      state.flashStatus[cardId] = rating;
+      state.flashReviewedCount++;
+      recordActivity('مراجعة البطاقات التعليمية', 'Reviewed Flashcards');
+      const cards = getFilteredCards();
+      if (cards.length > 0) fcIndex = (fcIndex + 1) % cards.length;
+      renderApp();
+    }
+
+    // ------------------- VIEW 5: QUIZ & EXAM -------------------
+    let quizSession = null; // { questions, idx, answers: {}, finished: false, scopeLabel, diffLabel }
+    let quizChapterSel = 'all';
+    let quizDiffSel = 'all';
+
+    function startQuiz(mode) {
+      let pool = QUIZ_BANK.slice();
+      let scopeLabel = t({ar:'جميع الفصول', en:'All Chapters'});
+      if (mode === 'missed') {
+        pool = QUIZ_BANK.filter(q => state.missedQuestions.includes(q.id));
+        scopeLabel = t({ar:'الأسئلة التي أخطأت فيها', en:'Missed Questions Retry'});
+      } else if (mode === 'mock') {
+        scopeLabel = t({ar:'اختبار جامعي تجريبي شامل', en:'Mock University Exam'});
+      } else {
+        if (quizChapterSel !== 'all') {
+          pool = pool.filter(q => q.ch === quizChapterSel);
+          const ch = CHAPTERS.find(c => c.id === quizChapterSel);
+          scopeLabel = ch ? t(ch.name) : scopeLabel;
+        }
+        if (quizDiffSel !== 'all') pool = pool.filter(q => q.diff === quizDiffSel);
+      }
+
+      if (pool.length === 0) {
+        showToast(t({ar:'لا توجد أسئلة مطابقة لهذا الاختيار حالياً.', en:'No questions match this selection.'}));
+        return;
+      }
+
+      quizSession = {
+        questions: pool,
+        idx: 0,
+        answers: {}, // { qId: { correct: bool, userVal } }
+        finished: false,
+        scopeLabel,
+        diffLabel: quizDiffSel
+      };
+      renderApp();
+    }
+
+    function renderQuiz() {
+      if (!quizSession) {
+        return `
+          <div class="bg-white dark:bg-slatebg-900 p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6">
+            <div>
+              <h3 class="text-xl font-extrabold text-slate-900 dark:text-white">📝 ${t({ar:'إعداد الاختبار الجامعي التفاعلي', en:'Configure University Practice Exam'})}</h3>
+              <p class="text-sm text-slate-500 mt-1">${t({ar:'يشمل الاختبار: اختيار من متعدد، صح/خطأ، أكمل الفراغ، توصيل، مسائل حسابية، وتحليل علمي.', en:'Includes: MCQ, True/False, Fill-in-the-Blanks, Matching, Calculations, and Scientific Analysis.'})}</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold mb-1.5">${t({ar:'اختر الفصل:', en:'Select Chapter:'})}</label>
+                <select onchange="quizChapterSel=this.value" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-300 dark:border-slate-700 text-sm font-bold">
+                  <option value="all" ${quizChapterSel==='all'?'selected':''}>${t({ar:'جميع الفصول (All Chapters)', en:'All Chapters'})}</option>
+                  <option value="sep" ${quizChapterSel==='sep'?'selected':''}>⚗️ ${t({ar:'طرق الفصل', en:'Separation Methods'})}</option>
+                  <option value="thermal" ${quizChapterSel==='thermal'?'selected':''}>🔥 ${t({ar:'التحلل الحراري والتحليل الحراري', en:'Thermal Decomposition & Analysis'})}</option>
+                  <option value="colloids" ${quizChapterSel==='colloids'?'selected':''}>🧬 ${t({ar:'الغرويات', en:'Colloid Chemistry'})}</option>
+                  <option value="classrule" ${quizChapterSel==='classrule'?'selected':''}>⚖️ ${t({ar:'قاعدة الصنف (Phase Rule)', en:'Phase Rule (قاعدة الصنف)'})}</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1.5">${t({ar:'مستوى الصعوبة:', en:'Difficulty Level:'})}</label>
+                <select onchange="quizDiffSel=this.value" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-300 dark:border-slate-700 text-sm font-bold">
+                  <option value="all" ${quizDiffSel==='all'?'selected':''}>${t({ar:'كل المستويات (متدرج)', en:'All Levels (Mixed)'})}</option>
+                  <option value="easy" ${quizDiffSel==='easy'?'selected':''}>${t({ar:'سهل (Easy)', en:'Easy'})}</option>
+                  <option value="medium" ${quizDiffSel==='medium'?'selected':''}>${t({ar:'متوسط (Medium)', en:'Medium'})}</option>
+                  <option value="hard" ${quizDiffSel==='hard'?'selected':''}>${t({ar:'صعب (Hard)', en:'Hard'})}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button onclick="startQuiz('custom')" class="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm shadow-sm transition">${t({ar:'بدء الاختبار المخصص', en:'Start Custom Quiz'})}</button>
+              <button onclick="startQuiz('mock')" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm transition">🎓 ${t({ar:'اختبار جامعي تجريبي شامل', en:'Full Mock University Exam'})}</button>
+              ${state.missedQuestions.length > 0 ? `<button onclick="startQuiz('missed')" class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm transition">↻ ${t({ar:'إعادة الأسئلة التي أخطأت فيها', en:'Retry Missed Questions'})} (${state.missedQuestions.length})</button>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      // Quiz Results Screen
+      if (quizSession.finished) {
+        const total = quizSession.questions.length;
+        const score = Object.values(quizSession.answers).filter(a => a.correct).length;
+        const pct = Math.round((score / total) * 100);
+        return `
+          <div class="bg-white dark:bg-slatebg-900 p-8 rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4">
+            <div class="text-5xl">${pct >= 80 ? '🏆' : pct >= 60 ? '👍' : '📚'}</div>
+            <h3 class="text-2xl font-extrabold">${t({ar:'انتهى الاختبار!', en:'Exam Completed!'})}</h3>
+            <div class="text-4xl font-mono font-extrabold ${pct >= 70 ? 'text-emerald-600' : 'text-rose-600'}">${score} / ${total} (${pct}%)</div>
+            <p class="text-sm text-slate-500">${t({ar:'تم حفظ نتيجتك وتحديث نقاط الضعف في لوحة المتابعة تلقائياً.', en:'Your score and weak points have been saved to your Dashboard.'})}</p>
+            <div class="flex flex-wrap justify-center gap-3 pt-3">
+              <button onclick="quizSession=null; renderApp();" class="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-bold text-sm">${t({ar:'اختبار جديد', en:'New Quiz'})}</button>
+              <button onclick="quizSession=null; setView('dashboard');" class="px-5 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold text-sm">${t({ar:'عرض لوحة التقدم', en:'View Dashboard'})}</button>
+            </div>
+          </div>
+        `;
+      }
+
+      // Active Question Rendering
+      const q = quizSession.questions[quizSession.idx];
+      const ansObj = quizSession.answers[q.id];
+      const diffColors = { easy: 'bg-emerald-100 text-emerald-800', medium: 'bg-amber-100 text-amber-800', hard: 'bg-rose-100 text-rose-800' };
+
+      let inputHtml = '';
+      if (q.type === 'mcq') {
+        inputHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          ${t(q.opts).map((opt, idx) => {
+            let cls = 'bg-slate-50 dark:bg-slatebg-850 border-slate-200 dark:border-slate-700 hover:border-teal-500';
+            if (ansObj) {
+              if (idx === q.ans) cls = 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 font-bold';
+              else if (idx === ansObj.userVal) cls = 'bg-rose-100 dark:bg-rose-950/60 border-rose-500';
+            }
+            return `<button onclick="submitQuizAns('${q.id}', ${idx})" ${ansObj?'disabled':''} class="p-3.5 rounded-2xl border-2 text-start text-sm transition ${cls}">${opt}</button>`;
+          }).join('')}
+        </div>`;
+      } else if (q.type === 'tf') {
+        inputHtml = `<div class="grid grid-cols-2 gap-3">
+          ${[true, false].map(val => {
+            let cls = 'bg-slate-50 dark:bg-slatebg-850 border-slate-200 dark:border-slate-700 hover:border-teal-500';
+            if (ansObj) {
+              if (val === q.ans) cls = 'bg-emerald-100 dark:bg-emerald-950/60 border-emerald-500 font-bold';
+              else if (val === ansObj.userVal) cls = 'bg-rose-100 dark:bg-rose-950/60 border-rose-500';
+            }
+            return `<button onclick="submitQuizAns('${q.id}', ${val})" ${ansObj?'disabled':''} class="p-4 rounded-2xl border-2 font-bold text-sm transition ${cls}">${val ? t({ar:'✓ صح (True)', en:'✓ True'}) : t({ar:'✕ خطأ (False)', en:'✕ False'})}</button>`;
+          }).join('')}
+        </div>`;
+      } else if (q.type === 'calc' || q.type === 'fill') {
+        inputHtml = `
+          <div class="flex flex-wrap gap-3 items-center">
+            <input id="qTextInput" type="${q.type==='calc'?'number':'text'}" step="any" ${ansObj?'disabled':''} value="${ansObj?ansObj.userVal:''}" placeholder="${t({ar:'أدخل إجابتك هنا...', en:'Enter your answer here...'})}" class="flex-1 min-w-[200px] p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-300 dark:border-slate-700 font-mono text-sm" />
+            ${!ansObj ? `<button onclick="submitInputAns('${q.id}')" class="px-5 py-3 rounded-xl bg-teal-600 text-white font-bold text-sm">${t({ar:'تحقق من الإجابة', en:'Check Answer'})}</button>` : ''}
+          </div>`;
+      } else if (q.type === 'matching') {
+        const rightOpts = q.pairs.map((p, i) => ({ i, text: t(p.right) })).sort((a, b) => a.text.localeCompare(b.text));
+        inputHtml = `
+          <div class="space-y-3">
+            ${q.pairs.map((p, idx) => `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-200 dark:border-slate-700">
+                <span class="font-bold text-sm">${t(p.left)}</span>
+                <select id="matchSel_${idx}" ${ansObj?'disabled':''} class="p-2 rounded-lg bg-white dark:bg-slatebg-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm">
+                  <option value="">-- ${t({ar:'اختر المطابق', en:'Select match'})} --</option>
+                  ${rightOpts.map(ro => `<option value="${ro.i}" ${ansObj && ansObj.userVal[idx]==ro.i?'selected':''}>${ro.text}</option>`).join('')}
+                </select>
+              </div>`).join('')}
+            ${!ansObj ? `<button onclick="submitMatchingAns('${q.id}')" class="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-bold text-sm">${t({ar:'تحقق من التوصيل', en:'Check Matching'})}</button>` : ''}
+          </div>`;
+      } else if (q.type === 'analysis') {
+        inputHtml = `
+          <div class="space-y-3">
+            <textarea id="qAnalysisText" rows="3" ${ansObj?'disabled':''} placeholder="${t({ar:'اكتب تحليلك العلمي هنا ثم قارنه بالإجابة النموذجية...', en:'Write your scientific analysis here, then compare with the model answer...'})}" class="w-full p-3 rounded-xl bg-slate-50 dark:bg-slatebg-850 border border-slate-300 dark:border-slate-700 text-sm">${ansObj?ansObj.userVal:''}</textarea>
+            ${!ansObj ? `
+              <div id="modelRevealBox" class="hidden p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs sm:text-sm space-y-3">
+                <div><strong>${t({ar:'الإجابة النموذجية:', en:'Model Answer:'})}</strong> ${t(q.modelAns)}</div>
+                <div class="flex gap-2">
+                  <button onclick="submitAnalysisAns('${q.id}', true)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">${t({ar:'إجابتي صحيحة ✓', en:'My Answer Matches ✓'})}</button>
+                  <button onclick="submitAnalysisAns('${q.id}', false)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-bold text-xs">${t({ar:'أحتاج مراجعتها ✕', en:'Needs Review ✕'})}</button>
+                </div>
+              </div>
+              <button onclick="document.getElementById('modelRevealBox').classList.remove('hidden'); this.classList.add('hidden');" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm">${t({ar:'إظهار الإجابة النموذجية للتقييم', en:'Reveal Model Answer to Self-Grade'})}</button>
+            ` : `<div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 text-xs"><strong>${t({ar:'الإجابة النموذجية:', en:'Model Answer:'})}</strong> ${t(q.modelAns)}</div>`}
+          </div>`;
+      }
+
+      return `
+        <div class="bg-white dark:bg-slatebg-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-sm text-teal-700 dark:text-teal-400">${t({ar:'السؤال', en:'Question'})} ${quizSession.idx + 1} / ${quizSession.questions.length}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${diffColors[q.diff]}">${q.diff.toUpperCase()}</span>
+            </div>
+            <button onclick="quizSession=null; renderApp();" class="text-xs text-slate-400 hover:text-rose-500 font-bold">${t({ar:'إنهاء الاختبار ✕', en:'Exit Quiz ✕'})}</button>
+          </div>
+
+          <h4 class="font-bold text-base sm:text-lg leading-relaxed">${t(q.q)}</h4>
+          ${inputHtml}
+
+          ${ansObj ? `
+            <div class="p-4 rounded-2xl text-sm ${ansObj.correct ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 border border-emerald-300' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200 border border-rose-300'}">
+              <strong>${ansObj.correct ? t({ar:'✓ إجابة صحيحة!', en:'✓ Correct!'}) : t({ar:'✕ إجابة غير صحيحة.', en:'✕ Incorrect.'})}</strong>
+              <p class="mt-1 text-xs sm:text-sm">${t(q.exp)}</p>
+            </div>` : ''}
+
+          <div class="flex justify-between pt-2">
+            <button onclick="quizSession.idx=Math.max(0,quizSession.idx-1); renderApp();" ${quizSession.idx===0?'disabled':''} class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold disabled:opacity-40">${t({ar:'السابق', en:'Previous'})}</button>
+            ${quizSession.idx === quizSession.questions.length - 1
+              ? `<button onclick="finishQuiz()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">${t({ar:'إنهاء وعرض النتيجة', en:'Finish & See Score'})}</button>`
+              : `<button onclick="quizSession.idx++; renderApp();" class="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold">${t({ar:'التالي', en:'Next'})}</button>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function recordQuizResult(qId, isCorrect, userVal) {
+      quizSession.answers[qId] = { correct: isCorrect, userVal };
+      if (!isCorrect && !state.missedQuestions.includes(qId)) {
+        state.missedQuestions.push(qId);
+      } else if (isCorrect) {
+        state.missedQuestions = state.missedQuestions.filter(id => id !== qId);
+      }
+      saveState();
+      renderApp();
+    }
+
+    function submitQuizAns(qId, val) {
+      const q = quizSession.questions.find(x => x.id === qId);
+      recordQuizResult(qId, val === q.ans, val);
+    }
+
+    function submitInputAns(qId) {
+      const q = quizSession.questions.find(x => x.id === qId);
+      const raw = document.getElementById('qTextInput').value.trim();
+      if (!raw) { showToast(t({ar:'الرجاء كتابة إجابة أولاً', en:'Please enter an answer first'})); return; }
+      let ok = false;
+      if (q.type === 'calc') {
+        const num = parseFloat(raw);
+        ok = !isNaN(num) && Math.abs(num - q.ansNum) <= q.tol;
+      } else {
+        ok = q.accepted.includes(raw.toLowerCase());
+      }
+      recordQuizResult(qId, ok, raw);
+    }
+
+    function submitMatchingAns(qId) {
+      const q = quizSession.questions.find(x => x.id === qId);
+      const vals = q.pairs.map((_, i) => document.getElementById('matchSel_' + i).value);
+      if (vals.includes('')) { showToast(t({ar:'يرجى إكمال جميع خيارات التوصيل', en:'Please complete all matching pairs'})); return; }
+      const ok = vals.every((v, i) => parseInt(v, 10) === i);
+      recordQuizResult(qId, ok, vals);
+    }
+
+    function submitAnalysisAns(qId, isCorrect) {
+      const txt = document.getElementById('qAnalysisText').value.trim();
+      recordQuizResult(qId, isCorrect, txt);
+    }
+
+    function finishQuiz() {
+      const total = quizSession.questions.length;
+      const score = Object.values(quizSession.answers).filter(a => a.correct).length;
+      const pct = Math.round((score / total) * 100);
+      quizSession.finished = true;
+      state.quizHistory.push({
+        date: new Date().toLocaleDateString(),
+        chapter: quizSession.scopeLabel,
+        difficulty: quizSession.diffLabel,
+        score, total, pct
+      });
+      recordActivity(`إتمام اختبار (${score}/${total})`, `Completed Quiz (${score}/${total})`);
+      renderApp();
+    }
+
+    // =========================================================================
+    // 8. ACTIONS & GLOBAL RENDER
+    // =========================================================================
+    function setView(v) {
+      state.view = v;
+      if (v !== 'quiz') quizSession = null;
+      saveState();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openChapter(chId) {
+      state.activeChapter = chId;
+      if (state.view !== 'learn' && state.view !== 'review') state.view = 'learn';
+      saveState();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleLessonStudied(lesId) {
+      if (state.studiedLessons.includes(lesId)) {
+        state.studiedLessons = state.studiedLessons.filter(x => x !== lesId);
+      } else {
+        state.studiedLessons.push(lesId);
+        recordActivity('إكمال درس جديد', 'Completed a Lesson');
+      }
+      saveState();
+      renderApp();
+    }
+
+    function saveClassRuleNotes() {
+      const val = document.getElementById('classRuleTextarea').value;
+      state.classRuleNotes = val;
+      recordActivity('حفظ ملاحظات قاعدة الصنف', 'Saved Class Rule Notes');
+      showToast(t({ar:'تم حفظ ملاحظاتك بنجاح ✓', en:'Notes saved successfully ✓'}));
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === 'ar' ? 'en' : 'ar';
+      saveState();
+      renderApp();
+    }
+
+    function toggleTheme() {
+      state.dark = !state.dark;
+      document.documentElement.classList.toggle('dark', state.dark);
+      saveState();
+      renderNavigation();
+    }
+
+    function toggleMobileNav(open) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('mobileBackdrop');
+      const isAr = state.lang === 'ar';
+      if (open) {
+        sb.classList.remove('translate-x-full', '-translate-x-full');
+        bd.classList.remove('hidden');
+      } else {
+        sb.classList.add(isAr ? 'translate-x-full' : '-translate-x-full');
+        bd.classList.add('hidden');
+      }
+    }
+
+    function confirmResetInline() {
+      document.getElementById('resetConfirmBox').classList.remove('hidden');
+    }
+    function cancelReset() {
+      document.getElementById('resetConfirmBox').classList.add('hidden');
+    }
+    function executeReset() {
+      const keepLang = state.lang, keepDark = state.dark;
+      state = { ...defaultState, lang: keepLang, dark: keepDark };
+      quizSession = null;
+      saveState();
+      cancelReset();
+      showToast(t({ar:'تم تصفير جميع بيانات التقدم بنجاح', en:'All study progress has been reset'}));
+      renderApp();
+    }
+
+    function renderApp() {
+      document.documentElement.classList.toggle('dark', state.dark);
+      renderNavigation();
+      const container = document.getElementById('appContent');
+      if (state.view === 'dashboard') container.innerHTML = renderDashboard();
+      else if (state.view === 'learn') container.innerHTML = renderLearn();
+      else if (state.view === 'review') container.innerHTML = renderReview();
+      else if (state.view === 'flashcards') container.innerHTML = renderFlashcards();
+      else if (state.view === 'quiz') container.innerHTML = renderQuiz();
+    }
+
+    window.onload = function() {
+      renderApp();
+    };
+  </script>
+</body>
+</html>
